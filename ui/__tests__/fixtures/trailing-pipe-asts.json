@@ -1,0 +1,273 @@
+{
+  "company as c | employee as e .company_id |": {
+    "hints": {
+      "table": [
+        {
+          "schema": "x",
+          "table": "company",
+          "column": "id",
+          "related-column": "company_id",
+          "parent": true,
+          "resolution": "fk",
+          "pine": "x.company .company_id :parent"
+        },
+        {
+          "schema": "y",
+          "table": "employee",
+          "column": "id",
+          "related-column": "reports_to",
+          "parent": true,
+          "resolution": "fk",
+          "pine": "y.employee .reports_to :parent"
+        },
+        {
+          "schema": "z",
+          "table": "document",
+          "column": "employee_id",
+          "related-column": "id",
+          "parent": false,
+          "resolution": "fk",
+          "pine": "z.document .employee_id"
+        },
+        {
+          "schema": "z",
+          "table": "document",
+          "column": "created_by",
+          "related-column": "id",
+          "parent": false,
+          "resolution": "fk",
+          "pine": "z.document .created_by"
+        },
+        {
+          "schema": "y",
+          "table": "employee",
+          "column": "reports_to",
+          "related-column": "id",
+          "parent": false,
+          "resolution": "fk",
+          "pine": "y.employee .reports_to"
+        }
+      ],
+      "select": [],
+      "order": [],
+      "where": [],
+      "update": [],
+      "paths": [],
+      "unnest": []
+    },
+    "unnests": [],
+    "where": [],
+    "selected-tables": [
+      {
+        "schema": null,
+        "table": "company",
+        "alias": "c"
+      },
+      {
+        "schema": null,
+        "table": "employee",
+        "alias": "e"
+      }
+    ],
+    "group": [],
+    "columns": [
+      {
+        "column": "id",
+        "alias": "c",
+        "column-alias": "__c__id",
+        "hidden": true,
+        "auto-id": true,
+        "operation-index": 3
+      },
+      {
+        "column": "id",
+        "alias": "e",
+        "column-alias": "__e__id",
+        "hidden": true,
+        "auto-id": true,
+        "operation-index": 4
+      }
+    ],
+    "operation": {
+      "type": "table",
+      "value": {
+        "table": ""
+      }
+    },
+    "joins": [
+      {
+        "from": "c",
+        "to": "e",
+        "parent": "from",
+        "columns": [
+          {
+            "from": "id",
+            "to": "company_id"
+          }
+        ],
+        "resolution": "fk",
+        "cast": null,
+        "type": null
+      },
+      {
+        "from": "e",
+        "to": "x_2",
+        "parent": "from",
+        "columns": [],
+        "resolution": null,
+        "cast": null,
+        "type": null
+      }
+    ],
+    "checkpoints": [],
+    "assign": null,
+    "pending-assignments": {},
+    "current": "x_2",
+    "context": "e",
+    "order": [],
+    "ranges": [
+      {
+        "alias": "c",
+        "start": {
+          "line": 0,
+          "character": 0
+        },
+        "end": {
+          "line": 0,
+          "character": 12
+        }
+      },
+      {
+        "alias": "e",
+        "start": {
+          "line": 0,
+          "character": 15
+        },
+        "end": {
+          "line": 0,
+          "character": 40
+        }
+      },
+      {
+        "alias": "e",
+        "start": {
+          "line": 0,
+          "character": 42
+        },
+        "end": {
+          "line": 0,
+          "character": 42
+        }
+      }
+    ],
+    "named-results": {},
+    "prettified": "company as c\n | employee as e .company_id\n | "
+  },
+  "company as c | employee as e .company_id": {
+    "hints": {
+      "table": [
+        {
+          "schema": "y",
+          "table": "employee",
+          "column": "company_id",
+          "related-column": "id",
+          "parent": false,
+          "resolution": "fk",
+          "pine": "y.employee .company_id"
+        }
+      ],
+      "select": [],
+      "order": [],
+      "where": [],
+      "update": [],
+      "paths": [],
+      "unnest": []
+    },
+    "unnests": [],
+    "where": [],
+    "selected-tables": [
+      {
+        "schema": null,
+        "table": "company",
+        "alias": "c"
+      }
+    ],
+    "group": [],
+    "columns": [
+      {
+        "column": "id",
+        "alias": "c",
+        "column-alias": "__c__id",
+        "hidden": true,
+        "auto-id": true,
+        "operation-index": 2
+      },
+      {
+        "column": "id",
+        "alias": "e",
+        "column-alias": "__e__id",
+        "hidden": true,
+        "auto-id": true,
+        "operation-index": 3
+      }
+    ],
+    "operation": {
+      "type": "table",
+      "value": {
+        "table": "employee",
+        "alias": "e",
+        "join-columns": [
+          "company_id"
+        ]
+      }
+    },
+    "joins": [
+      {
+        "from": "c",
+        "to": "e",
+        "parent": "from",
+        "columns": [
+          {
+            "from": "id",
+            "to": "company_id"
+          }
+        ],
+        "resolution": "fk",
+        "cast": null,
+        "type": null
+      }
+    ],
+    "checkpoints": [],
+    "assign": null,
+    "pending-assignments": {},
+    "current": "e",
+    "context": "c",
+    "order": [],
+    "ranges": [
+      {
+        "alias": "c",
+        "start": {
+          "line": 0,
+          "character": 0
+        },
+        "end": {
+          "line": 0,
+          "character": 12
+        }
+      },
+      {
+        "alias": "c",
+        "start": {
+          "line": 0,
+          "character": 15
+        },
+        "end": {
+          "line": 0,
+          "character": 40
+        }
+      }
+    ],
+    "named-results": {},
+    "prettified": "company as c\n | employee as e .company_id"
+  }
+}
