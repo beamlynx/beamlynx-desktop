@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. This change
 log follows the conventions of [keepachangelog.com](http://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [0.37.2] - 2026-12-01
 ### Changed
 - **You can see an update download.** While a new version downloads, a quiet "Updating 42%" shows at the top right. When it finishes, it turns into the amber "Restart to update".
 
