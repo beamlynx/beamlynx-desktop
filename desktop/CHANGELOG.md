@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. This change
 log follows the conventions of [keepachangelog.com](http://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [0.37.1] - 2026-12-01
 ### Fixed
 - **The operation bar stays at the bottom of the canvas when the Pine ends in a `|` with nothing after it.** It used to disappear, and its keys opened their lists at the top left of the window.
 
