@@ -5,7 +5,7 @@
 // | Situation                                  | What the person sees                 |
 // |--------------------------------------------|--------------------------------------|
 // | Up to date                                 | nothing                              |
-// | Behind, update downloading                 | nothing                              |
+// | Behind, update downloading                 | quiet "Updating 42%" chip, in header |
 // | Behind, update downloaded                  | "Restart to update" chip, in header  |
 // | Behind, the update can't install itself    | "Update to X" chip, in the header    |
 // | Below the minimum                          | a screen that blocks the app, with   |
