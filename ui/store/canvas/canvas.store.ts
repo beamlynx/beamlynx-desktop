@@ -1637,11 +1637,19 @@ export class CanvasStore {
    * reports the table before such a checkpoint as current until something
    * follows it, but the query goes on from the result: the checkpoint's own
    * node, whose picks pin its name first (see openCheckpointPicker).
+   *
+   * A query that ends in a `|` with nothing after it goes on from the table
+   * before it. Pine reports the empty step as a table with no name yet
+   * (`x_2`), and nothing draws it, so the operation bar found no table and
+   * hid itself.
    */
   get nextStepAlias(): string | undefined {
     const ast = this.mainAst;
     const last = ast?.checkpoints?.[ast.checkpoints.length - 1];
-    return last && !last.sealed ? last.name : ast?.current;
+    if (last && !last.sealed) return last.name;
+    const step = ast?.operation;
+    if (step?.type === 'table' && !(step.value as { table?: string } | undefined)?.table) return ast?.context ?? ast?.current;
+    return ast?.current;
   }
 
   /**
