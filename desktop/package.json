@@ -19,6 +19,7 @@
     "test": "npm run build && node --test \"__tests__/*.test.js\""
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@supabase/supabase-js": "^2.117.3",
     "electron-updater": "^6.3.9",

@@ -115,6 +115,23 @@ type McpQueryResult =
   | { requestId: string; ok: true; result: unknown }
   | { requestId: string; ok: false; error: string };
 
+// Whether an Anthropic API key is set for the built-in agent, and whether it
+// is kept between launches (false where the OS keychain can't protect it).
+export type BuiltInAgentKeyStatus = { set: boolean; saved: boolean };
+
+// What the built-in agent says, and when it starts and stops answering --
+// see beamlynx-desktop's src/main/agent/built-in-agent.ts.
+export type BuiltInAgentEvent =
+  | { investigationId: string; kind: 'text'; text: string }
+  | { investigationId: string; kind: 'busy'; busy: true }
+  | {
+      investigationId: string;
+      kind: 'busy';
+      busy: false;
+      end?: 'done' | 'cancelled' | 'refusal' | 'max_tokens' | 'too_many_calls';
+      error?: string;
+    };
+
 // One MCP tool call starting or ending -- see beamlynx-desktop's
 // src/main/mcp/activity.ts, the source of truth for this shape.
 export type AgentActivity = {
@@ -324,6 +341,22 @@ interface BeamlynxDesktopApi {
     // and afterwards it sends pending proposals again.
     // Absent from an older desktop app.
     notifyBridgeReady?: () => void;
+  };
+  // The agent built into the app (beamlynx-desktop's
+  // src/main/agent/built-in-agent.ts), which uses the person's own Anthropic
+  // API key. The key can be saved, but never read back. Each conversation is
+  // an investigation: its tool calls arrive through mcp.onActivity with the
+  // same id. Optional: absent from a desktop app older than it.
+  agent?: {
+    keyStatus: () => Promise<BuiltInAgentKeyStatus>;
+    setKey: (key: string) => Promise<BuiltInAgentKeyStatus>;
+    clearKey: () => Promise<BuiltInAgentKeyStatus>;
+    start: () => Promise<{ investigationId: string }>;
+    // False when the conversation is gone (the app restarted), or still answering.
+    send: (investigationId: string, text: string) => Promise<boolean>;
+    stop: (investigationId: string) => Promise<void>;
+    close: (investigationId: string) => Promise<void>;
+    onEvent: (callback: (event: BuiltInAgentEvent) => void) => () => void;
   };
   // Sign in once, and usage stats. Optional: absent from a desktop app
   // older than them. See FirstRunScreen.tsx and settings/AccountSection.tsx.

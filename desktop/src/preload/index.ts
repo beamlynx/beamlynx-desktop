@@ -49,6 +49,19 @@ type AgentActivity = {
   investigationId?: string;
 };
 
+// Matches beamlynx-ui's desktop.d.ts BuiltInAgentEvent -- see
+// src/main/agent/built-in-agent.ts, the source of truth for the shape.
+type BuiltInAgentEvent =
+  | { investigationId: string; kind: 'text'; text: string }
+  | { investigationId: string; kind: 'busy'; busy: true }
+  | {
+      investigationId: string;
+      kind: 'busy';
+      busy: false;
+      end?: 'done' | 'cancelled' | 'refusal' | 'max_tokens' | 'too_many_calls';
+      error?: string;
+    };
+
 // Passed by main through webPreferences.additionalArguments (see createWindow).
 const pineServerUrl = process.argv
   .find(arg => arg.startsWith('--pine-server-url='))
@@ -261,6 +274,24 @@ contextBridge.exposeInMainWorld('beamlynxDesktop', {
     // the agent no longer waits for it.
     resolvePolicyProposal: (id: string, outcome: { applied: boolean; comment?: string }): Promise<boolean> =>
       ipcRenderer.invoke('mcp:policy-proposal-resolve', id, outcome),
+  },
+  // The agent built into the app (src/main/agent/built-in-agent.ts). The
+  // window can save the person's Anthropic API key, but never read it.
+  agent: {
+    keyStatus: (): Promise<{ set: boolean; saved: boolean }> => ipcRenderer.invoke('agent:key-status'),
+    setKey: (key: string): Promise<{ set: boolean; saved: boolean }> => ipcRenderer.invoke('agent:set-key', key),
+    clearKey: (): Promise<{ set: boolean; saved: boolean }> => ipcRenderer.invoke('agent:clear-key'),
+    start: (): Promise<{ investigationId: string }> => ipcRenderer.invoke('agent:start'),
+    // False when the conversation is gone, or still answering.
+    send: (investigationId: string, text: string): Promise<boolean> =>
+      ipcRenderer.invoke('agent:send', investigationId, text),
+    stop: (investigationId: string): Promise<void> => ipcRenderer.invoke('agent:stop', investigationId),
+    close: (investigationId: string): Promise<void> => ipcRenderer.invoke('agent:close', investigationId),
+    onEvent: (callback: (event: BuiltInAgentEvent) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, event: BuiltInAgentEvent) => callback(event);
+      ipcRenderer.on('agent:event', listener);
+      return () => ipcRenderer.removeListener('agent:event', listener);
+    },
   },
   onDeepLink: (callback: (params: { connection?: string; expression?: string }) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, params: { connection?: string; expression?: string }) =>

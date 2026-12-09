@@ -5,6 +5,7 @@ import {
   KeyboardDoubleArrowRight,
   Notifications,
   SmartToyOutlined,
+  ChatBubbleOutline,
   PaletteOutlined,
   TuneOutlined,
   HubOutlined,
@@ -304,6 +305,24 @@ const SideRail = observer(({ hasUnreadUpdates, onOpenChangelog }: { hasUnreadUpd
             global.investigations.map(investigation => (
               <InvestigationItem key={investigation.id} investigation={investigation} />
             ))}
+          {/* A new conversation with the agent built into the app. Without
+              an API key it opens the Agent page, where the key goes. */}
+          {/* Shown once the desktop app has said whether a key is set
+              (McpBridge.tsx): null in the prerendered page, on the web, and
+              with a desktop app older than the built-in agent. */}
+          {global.builtInAgentKey !== null && (
+            <RailItem
+              icon={<ChatBubbleOutline sx={{ fontSize: 19 }} />}
+              label="Ask about your data"
+              tooltip={
+                global.builtInAgentKey?.set
+                  ? 'Ask about your data: a new conversation with the built-in agent'
+                  : 'Ask about your data: add your Anthropic API key first'
+              }
+              expanded={expanded}
+              onClick={() => global.startBuiltInAgent()}
+            />
+          )}
         </>
       )}
 

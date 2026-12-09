@@ -15,14 +15,21 @@ import { resolveProposal } from './policy-proposals';
 
 export const INVESTIGATION_HEADER = 'x-beamlynx-investigation';
 
+// The id a relay started by the app's own agent uses, instead of making one.
+export const INVESTIGATION_ENV = 'BEAMLYNX_INVESTIGATION_ID';
+
+/** The value as an investigation id, or undefined when it can't be one. */
+export function investigationIdFrom(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(value) ? value : undefined;
+}
+
 /**
  * The investigation id a request carries, or undefined. Checked, since it is
  * used as a key and shown to the renderer: a relay makes a UUID.
  */
 export function readInvestigationId(headers: Record<string, string | string[] | undefined>): string | undefined {
   const raw = headers[INVESTIGATION_HEADER];
-  const id = Array.isArray(raw) ? raw[0] : raw;
-  return typeof id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(id) ? id : undefined;
+  return investigationIdFrom(Array.isArray(raw) ? raw[0] : raw);
 }
 
 // --- Notes --------------------------------------------------------------

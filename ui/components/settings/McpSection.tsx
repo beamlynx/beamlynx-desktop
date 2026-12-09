@@ -162,9 +162,85 @@ const SetupInstructions = () => {
         </Typography>
         <DatabasesForAgents />
       </Box>
+      <BuiltInAgentKey headingSx={headingSx} />
     </Box>
   );
 };
+
+/**
+ * The key for the agent built into Beamlynx: the person's own Anthropic API
+ * key. It is kept by the desktop app, encrypted, and never shown again: the
+ * field only sets or removes it.
+ */
+const BuiltInAgentKey = observer(({ headingSx }: { headingSx: object }) => {
+  const { global } = useStores();
+  const [key, setKey] = useState('');
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const status = global.builtInAgentKey;
+  if (typeof window === 'undefined' || !window.beamlynxDesktop?.agent) return null;
+  const save = async () => {
+    if (!key.trim()) return;
+    await global.setBuiltInAgentKey(key);
+    setKey('');
+  };
+  return (
+    <Box>
+      <Typography variant="subtitle2" component="h3" sx={headingSx}>
+        Or ask Beamlynx&apos;s own agent
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        Ask about your data in a tab of Beamlynx, with no other app. It uses Claude with your own
+        Anthropic API key, from the Claude Console, and Anthropic bills you for it. A Claude
+        subscription doesn&apos;t work here. It can use the same databases as other agents, with
+        the same masking.
+      </Typography>
+      {status?.set ? (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+          <Typography variant="body2" sx={{ color: 'var(--text-color)' }}>
+            {status.saved
+              ? 'Your API key is saved, encrypted by your system’s keychain.'
+              : 'Your API key is set until Beamlynx quits. Your system has no keychain to keep it safely.'}
+          </Typography>
+          <Button size="small" onClick={() => global.startBuiltInAgent()} sx={actionSx}>
+            Ask a question
+          </Button>
+          <Button size="small" onClick={() => setConfirmRemove(true)} sx={actionSx}>
+            Remove the key
+          </Button>
+        </Box>
+      ) : (
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+          <TextField
+            size="small"
+            type="password"
+            placeholder="sk-ant-…"
+            value={key}
+            onChange={e => setKey(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && save()}
+            inputProps={{ 'aria-label': 'Anthropic API key', autoComplete: 'off', spellCheck: false }}
+            sx={{ flex: 1, maxWidth: 360 }}
+          />
+          <Button size="small" variant="contained" disabled={!key.trim()} onClick={save}>
+            Save
+          </Button>
+        </Box>
+      )}
+      <ConfirmDialog
+        open={confirmRemove}
+        title="Remove your API key?"
+        confirmLabel="Remove"
+        danger
+        onConfirm={async () => {
+          await global.setBuiltInAgentKey(null);
+          setConfirmRemove(false);
+        }}
+        onClose={() => setConfirmRemove(false)}
+      >
+        Conversations with the built-in agent end. You can add a key again at any time.
+      </ConfirmDialog>
+    </Box>
+  );
+});
 
 // Every action that is a text button, as in ConnectionsSection.tsx.
 const actionSx = {
