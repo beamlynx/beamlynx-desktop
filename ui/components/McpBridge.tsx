@@ -52,7 +52,10 @@ const McpBridge = () => {
       // the card expiring once the agent stops waiting for it.
       mcp.onPolicyProposal?.(proposal => global.handlePolicyProposal(proposal)),
       mcp.onPolicyProposalExpired?.(id => global.expirePolicyProposal(id)),
+      // The built-in agent's words, and when it starts and stops answering.
+      desktop.agent?.onEvent(event => global.applyBuiltInAgentEvent(event)),
     ];
+    global.refreshBuiltInAgentKey();
     mcp.notifyBridgeReady?.();
     return () => offs.forEach(off => off?.());
   }, [global]);

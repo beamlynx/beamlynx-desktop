@@ -303,12 +303,107 @@ const Step = observer(({ investigation, step }: { investigation: Investigation; 
           <Typography sx={{ fontSize: 14, color: 'var(--text-color)', lineHeight: 1.5 }}>{step.text}</Typography>
         </Box>
       );
+    case 'message':
+      return <MessageStep step={step} />;
     case 'call':
       return <CallLine step={step} />;
     case 'question':
       // A question heads its section (Section), not a line of its own.
       return null;
   }
+});
+
+type MessageStep = Extract<InvestigationStep, { kind: 'message' }>;
+
+/**
+ * A message in a conversation with the built-in agent. The person's stands
+ * out as a block, like the question it is. The agent's answer reads as
+ * text, its line breaks kept.
+ */
+const MessageStep = ({ step }: { step: MessageStep }) =>
+  step.by === 'user' ? (
+    <Box
+      sx={{
+        px: 1.25,
+        py: 0.75,
+        borderRadius: 1,
+        backgroundColor: 'var(--node-column-bg)',
+        fontSize: 14,
+        lineHeight: 1.5,
+        color: 'var(--text-color)',
+        whiteSpace: 'pre-wrap',
+        overflowWrap: 'anywhere',
+      }}
+    >
+      {step.text}
+    </Box>
+  ) : (
+    <Typography
+      sx={{
+        px: 0.5,
+        py: 0.25,
+        fontSize: 14,
+        lineHeight: 1.55,
+        color: 'var(--text-color)',
+        whiteSpace: 'pre-wrap',
+        overflowWrap: 'anywhere',
+      }}
+    >
+      {step.text}
+    </Typography>
+  );
+
+/**
+ * Where the person writes to the built-in agent. Enter sends, Shift+Enter
+ * starts a new line. While the agent answers, Stop ends its turn.
+ */
+const ChatInput = observer(({ investigation }: { investigation: Investigation }) => {
+  const { global } = useStores();
+  const [text, setText] = useState('');
+  const send = () => {
+    if (!text.trim() || investigation.answering) return;
+    global.sendToBuiltInAgent(investigation, text);
+    setText('');
+  };
+  return (
+    <Box sx={{ p: 1, borderTop: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+      {investigation.problem && (
+        <Typography role="status" sx={{ fontSize: 12.5, color: 'var(--text-warning-color)', px: 0.25 }}>
+          {investigation.problem}
+        </Typography>
+      )}
+      <TextField
+        multiline
+        minRows={2}
+        maxRows={8}
+        size="small"
+        fullWidth
+        autoFocus
+        placeholder="Ask about your data"
+        value={text}
+        onChange={e => setText(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            send();
+          }
+        }}
+        inputProps={{ 'aria-label': 'Message to the agent' }}
+        sx={{ '& .MuiInputBase-root': { fontSize: 14 } }}
+      />
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+        {investigation.answering ? (
+          <Button size="small" onClick={() => global.stopBuiltInAgent(investigation)}>
+            Stop
+          </Button>
+        ) : (
+          <Button size="small" variant="contained" disabled={!text.trim()} onClick={send}>
+            Send
+          </Button>
+        )}
+      </Box>
+    </Box>
+  );
 });
 
 type CallStep = Extract<InvestigationStep, { kind: 'call' }>;
@@ -390,18 +485,19 @@ function grouped(steps: InvestigationStep[]): (InvestigationStep | WorkStep[])[]
   return items;
 }
 
-type QuestionStep = Extract<InvestigationStep, { kind: 'question' }>;
-type Section = { question?: QuestionStep; steps: InvestigationStep[] };
+type Section = { question?: { id: string; text: string }; steps: InvestigationStep[] };
 
 /**
  * The steps split by question: each question the agent set starts a
  * section of the steps after it. Steps before the first question, if any,
- * are a section without one.
+ * are a section without one. In a conversation with the built-in agent,
+ * each of the person's messages starts one, and stays in it.
  */
 function sections(steps: InvestigationStep[]): Section[] {
   const result: Section[] = [];
   for (const step of steps) {
     if (step.kind === 'question') result.push({ question: step, steps: [] });
+    else if (step.kind === 'message' && step.by === 'user') result.push({ question: step, steps: [step] });
     else if (result.length === 0) result.push({ steps: [step] });
     else result[result.length - 1].steps.push(step);
   }
@@ -726,14 +822,19 @@ const InvestigationPanel = observer(({ investigation }: { investigation: Investi
   const earlier = split.slice(0, -1);
 
   const current = activity.currentFor(investigation.id);
-  const working = activity.workingFor(investigation.id) && current;
+  const working = investigation.builtIn
+    ? investigation.answering
+    : activity.workingFor(investigation.id) && current;
   // After a pause, say why it may be quiet: the agent also uses other
   // tools, which beamlynx can't see.
   const sinceLastCall = investigation.lastCallAt ? now - investigation.lastCallAt : undefined;
   // While it works, its newest group in the timeline says with what.
+  // The built-in agent works only while it answers, and only here.
   const status = working
     ? 'Working…'
-    : sinceLastCall === undefined
+    : investigation.builtIn
+      ? 'Built-in agent, with your Anthropic API key'
+      : sinceLastCall === undefined
       ? 'Waiting for the agent'
       : sinceLastCall < 15000
         ? 'Last call just now'
@@ -782,7 +883,9 @@ const InvestigationPanel = observer(({ investigation }: { investigation: Investi
         <Box ref={content} sx={{ p: 1, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
           {earlier.length === 0 && latest.steps.length === 0 && (
             <Typography sx={{ fontSize: 13, color: dim }}>
-              Each step the agent takes here shows up as it happens, with what it saw.
+              {investigation.builtIn
+                ? 'Ask a question about your data. Each query the agent runs shows up here, with its result. It can use the databases you turned agents on for.'
+                : 'Each step the agent takes here shows up as it happens, with what it saw.'}
             </Typography>
           )}
           {/* Earlier questions fold to one line each. The current one is the
@@ -807,6 +910,7 @@ const InvestigationPanel = observer(({ investigation }: { investigation: Investi
         </Box>
       )}
 
+      {investigation.builtIn && <ChatInput investigation={investigation} />}
     </Box>
   );
 });

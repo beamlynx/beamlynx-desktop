@@ -97,6 +97,10 @@ export type InvestigationStep =
       snapshot?: QuerySnapshot;
     }
   | { id: string; kind: 'finding'; at: number; text: string }
+  // A message in a conversation with the built-in agent: the person's, or
+  // the agent's answer. A message from the person starts a section, as a
+  // question does.
+  | { id: string; kind: 'message'; at: number; by: 'user' | 'agent'; text: string }
   // The agent starting on a question (set_question). Each one begins a
   // section of the timeline; the steps after it, up to the next question,
   // are its work.
@@ -141,6 +145,9 @@ export function queryReason(expression: string): string | undefined {
 
 let counter = 0;
 const stepId = () => `step-${Date.now()}-${++counter}`;
+
+// The longest a person's message is as the tab's title.
+const QUESTION_TITLE = 120;
 
 // A step's result data stays plain: MobX would otherwise make every row of
 // every result observable, which is slow for big ones and was never needed.
@@ -188,6 +195,13 @@ export class Investigation {
   tabOpen = false;
   // The agent's queries, one at a time (SerialQueue).
   readonly queue = new SerialQueue();
+  // A conversation with the agent built into the app, which the person
+  // writes to in the tab. Every other investigation is an outside agent's.
+  builtIn = false;
+  // Whether the built-in agent is answering.
+  answering = false;
+  // Why the last answer didn't come, or stopped short, in words.
+  problem: string | undefined = undefined;
 
   constructor(
     readonly id: string,
@@ -255,6 +269,10 @@ export class Investigation {
    * the agent restates it, carries on in the current section.
    */
   private startQuestion(eventId: string, at: number, question: string | undefined) {
+    // In a conversation with the built-in agent, the person's messages are
+    // the questions. A question the agent sets would retitle the tab and
+    // split a message from its work.
+    if (this.builtIn) return;
     const text = question?.trim();
     if (!text || text === this.question?.trim()) return;
     this.question = text;
@@ -358,6 +376,30 @@ export class Investigation {
   markProposalAgentGone(proposalId: string) {
     const card = this.proposal(proposalId);
     if (card) card.agentGone = true;
+  }
+
+  /**
+   * A message in a conversation with the built-in agent. The person's
+   * newest message is the investigation's question: the tab's title.
+   */
+  addMessage(by: 'user' | 'agent', text: string) {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const at = Date.now();
+    this.steps.push(newStep({ id: stepId(), kind: 'message', at, by, text: trimmed }));
+    if (by === 'user') {
+      this.question = trimmed.length > QUESTION_TITLE ? `${trimmed.slice(0, QUESTION_TITLE - 1)}…` : trimmed;
+      this.lastCallAt = Math.max(this.lastCallAt ?? 0, at);
+    }
+  }
+
+  markBuiltIn() {
+    this.builtIn = true;
+  }
+
+  setAnswering(answering: boolean, problem?: string) {
+    this.answering = answering;
+    this.problem = problem;
   }
 
   setTabOpen(open: boolean) {

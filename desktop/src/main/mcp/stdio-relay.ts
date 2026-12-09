@@ -32,7 +32,7 @@ import { CONTROL_PLANE_PORT } from '../ports';
 import { getLaunchPath, getResourcesRoot } from '../resources';
 import { SERVER_INSTRUCTIONS } from './instructions';
 import { callContext, describeCall, outcomeOf, type AgentActivity } from './activity';
-import { INVESTIGATION_HEADER } from './investigations';
+import { INVESTIGATION_ENV, INVESTIGATION_HEADER, investigationIdFrom } from './investigations';
 import { proposeAndWait, type ControlPlaneRequest } from './policy-proposals';
 import { readUtf8Body } from './read-body';
 import {
@@ -76,7 +76,12 @@ const NOT_RUNNING_MESSAGE =
 // sent on every control-plane request. The app shows everything that comes
 // with one id as one investigation (see investigations.ts). One relay process
 // serves exactly one MCP client, so the id lasts as long as that session.
-const INVESTIGATION_ID = randomUUID();
+//
+// The app's own agent (src/main/agent/) starts its relay with the id of its
+// conversation in INVESTIGATION_ENV, so the conversation and the timeline
+// are one investigation. An id that isn't one the app would accept is
+// ignored.
+const INVESTIGATION_ID = investigationIdFrom(process.env[INVESTIGATION_ENV]) ?? randomUUID();
 
 // How long propose_policy_change waits for the user's answer. The control
 // plane withdraws the proposal after as long (PROPOSAL_EXPIRY_MS there).

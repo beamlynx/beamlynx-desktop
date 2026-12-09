@@ -12,6 +12,7 @@ import { ensureSampleDatabase, SAMPLE_DATABASE_FILE } from './sample-database';
 import { useSeparateDevDataDir } from './data-dir';
 import { startControlPlaneServer } from './mcp/control-plane-server';
 import { registerInvestigationIpc } from './mcp/investigations';
+import { closeAllConversations, registerBuiltInAgentIpc } from './agent/built-in-agent';
 import { watchBridge } from './mcp/render-bridge';
 import { CONTROL_PLANE_PORT, describePortInUse, isPortInUse, PINE_PORT } from './ports';
 import { getLaunchPath, getResourcesRoot } from './resources';
@@ -416,6 +417,7 @@ async function main(): Promise<void> {
   // The path of the sample database (sample-database.ts), built on first use.
   ipcMain.handle('sample-database:prepare', () => ensureSampleDatabase(app.getPath('userData')));
   registerInvestigationIpc();
+  registerBuiltInAgentIpc(() => mainWindow);
   registerAppDbIpc();
   registerAccountIpc();
 
@@ -649,6 +651,7 @@ function runDesktopApp(): void {
     if (quitting || !serverHandle) return;
     quitting = true;
     event.preventDefault();
+    closeAllConversations();
     controlPlaneServer?.close();
     removeControlPlaneInfo(app.getPath('userData'));
     await flushRendererStorage();

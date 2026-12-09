@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. This change
 log follows the conventions of [keepachangelog.com](http://keepachangelog.com/).
 
 ## [Unreleased]
+### Added
+- **Ask about your data inside Beamlynx.** Click "Ask about your data" in the sidebar and type a question. Beamlynx's own agent answers in a tab, and each query it runs shows in the timeline beside the answer. It uses Claude with your own Anthropic API key, which you add on the Agent page, and it can use only the databases you turned agents on for, with the same masking.
 
 ## [0.37.2] - 2026-12-01
 ### Changed

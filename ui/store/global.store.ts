@@ -49,7 +49,7 @@ import {
   snapshotOf,
 } from './investigations';
 import { exactColumnRule, ownHideRules, sameRules } from '../utils/accessPolicy';
-import type { AgentActivity } from '../desktop';
+import type { AgentActivity, BuiltInAgentEvent, BuiltInAgentKeyStatus } from '../desktop';
 import { getCommandById } from '../utils/commands';
 import { normalizeServerVersion } from '../utils/version';
 import { CONNECTION_COLOR_PALETTE, isDesktop, isDevelopment, isPlayground, pineString } from './util';
@@ -1786,6 +1786,10 @@ export class GlobalStore {
       this.investigations = this.investigations.filter(i => !drop.has(i));
       drop.forEach(investigation => this.deleteSession(investigation.sessionId));
     });
+    // A built-in agent's conversation ends with its investigation.
+    drop.forEach(investigation => {
+      if (investigation.builtIn) window.beamlynxDesktop?.agent?.close(investigation.id);
+    });
   };
 
   private getOrCreateMcpSession = (investigationId: string = DEFAULT_INVESTIGATION): Session =>
@@ -2069,6 +2073,93 @@ export class GlobalStore {
   applyAgentActivity = (event: AgentActivity) => {
     this.agentActivity.apply(event);
     this.getOrCreateInvestigation(event.investigationId).apply(event);
+  };
+
+  // --- The built-in agent ---------------------------------------------
+  //
+  // A conversation with the agent built into the desktop app, which uses
+  // the person's own Anthropic API key (beamlynx-desktop's
+  // src/main/agent/built-in-agent.ts). Each one is an investigation: its
+  // tool calls arrive as activity like an outside agent's, and the person's
+  // messages and the agent's answers are steps in the same timeline.
+
+  /** Whether an Anthropic API key is set. Null until asked, and on the web. */
+  builtInAgentKey: BuiltInAgentKeyStatus | null = null;
+
+  refreshBuiltInAgentKey = async () => {
+    const agent = typeof window !== 'undefined' ? window.beamlynxDesktop?.agent : undefined;
+    if (!agent) return;
+    const status = await agent.keyStatus();
+    runInAction(() => (this.builtInAgentKey = status));
+  };
+
+  setBuiltInAgentKey = async (key: string | null) => {
+    const agent = window.beamlynxDesktop?.agent;
+    if (!agent) return;
+    const status = key === null ? await agent.clearKey() : await agent.setKey(key);
+    runInAction(() => {
+      this.builtInAgentKey = status;
+      // Removing the key ends every conversation in the desktop app.
+      if (!status.set) this.investigations.forEach(i => i.builtIn && i.setAnswering(false));
+    });
+  };
+
+  /**
+   * A new conversation, in a tab of its own. Without a key, the Agent page
+   * opens instead, where the key goes.
+   */
+  startBuiltInAgent = async () => {
+    const agent = window.beamlynxDesktop?.agent;
+    if (!agent) return;
+    if (!this.builtInAgentKey?.set) {
+      this.setShowSettings(true, 'mcp');
+      return;
+    }
+    const { investigationId } = await agent.start();
+    runInAction(() => {
+      const investigation = this.getOrCreateInvestigation(investigationId);
+      investigation.markBuiltIn();
+      this.openInvestigationTab(investigation);
+    });
+  };
+
+  sendToBuiltInAgent = async (investigation: Investigation, text: string) => {
+    const agent = window.beamlynxDesktop?.agent;
+    if (!agent || !text.trim() || investigation.answering) return;
+    investigation.addMessage('user', text);
+    investigation.setAnswering(true);
+    const accepted = await agent.send(investigation.id, text);
+    if (!accepted) {
+      investigation.setAnswering(
+        false,
+        'This conversation ended when Beamlynx restarted, or its key was removed. Start a new one.',
+      );
+    }
+  };
+
+  stopBuiltInAgent = (investigation: Investigation) => {
+    window.beamlynxDesktop?.agent?.stop(investigation.id);
+  };
+
+  /** What the built-in agent says, and when it starts and stops (McpBridge.tsx). */
+  applyBuiltInAgentEvent = (event: BuiltInAgentEvent) => {
+    const investigation = this.investigations.find(i => i.id === event.investigationId);
+    if (!investigation) return;
+    if (event.kind === 'text') {
+      investigation.addMessage('agent', event.text);
+      return;
+    }
+    if (event.busy) {
+      investigation.setAnswering(true);
+      return;
+    }
+    const ended: Record<string, string | undefined> = {
+      cancelled: 'Stopped.',
+      refusal: 'The agent declined to go on with this.',
+      max_tokens: 'The answer was too long and was cut off. Ask for a shorter one.',
+      too_many_calls: 'The agent stopped after many steps without an answer. Try a narrower question.',
+    };
+    investigation.setAnswering(false, event.error ?? (event.end ? ended[event.end] : undefined));
   };
 
   /**
