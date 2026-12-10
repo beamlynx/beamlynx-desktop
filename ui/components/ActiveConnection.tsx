@@ -6,6 +6,7 @@ import { useState, type MouseEvent } from 'react';
 import { useStores } from '../store/store-container';
 import { isDesktop } from '../store/util';
 import { DecryptionFailedError } from '../store/global.store';
+import { themedScrollbarSx } from '../utils/scrollbar';
 
 /**
  * A quick connection switcher -- click the label, pick a connection, done.
@@ -229,6 +230,8 @@ const ActiveConnection = ({ expanded }: { expanded: boolean }) => {
               backgroundImage: 'none',
               border: '1px solid var(--border-color)',
               color: 'var(--text-color)',
+              // A long list of databases scrolls inside the menu.
+              ...themedScrollbarSx,
             },
           },
         }}
