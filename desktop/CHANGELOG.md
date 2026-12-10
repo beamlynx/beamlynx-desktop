@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. This change
 log follows the conventions of [keepachangelog.com](http://keepachangelog.com/).
 
 ## [Unreleased]
+### Fixed
+- **The list of databases at the top left scrolls with the theme's scrollbar.** It used to show the system's own scrollbar, which stood out on the dark themes.
 
 ## [0.37.2] - 2026-12-01
 ### Changed
