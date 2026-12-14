@@ -154,6 +154,15 @@ const getNodeFootprintHeight = (node: CanvasNode): number =>
     ? getNodeHeight(node) + actionBarHeight + chipsHeight(node.data as CanvasTableNodeData)
     : getNodeHeight(node);
 
+/** A laid-out node's box on the canvas: where it starts, and how wide and tall it is. */
+export const nodeBox = (node: CanvasNode): { x: number; y: number; width: number; height: number } => {
+  const data = node.data as { width?: number; height?: number; checkpoint?: { line?: { width: number } } };
+  const width = data.checkpoint?.line?.width ?? data.width ?? nodeWidth;
+  const height =
+    node.type === 'count-line' || node.type === 'name-line' ? lineHeight : (data.height ?? getNodeFootprintHeight(node));
+  return { x: node.position.x, y: node.position.y, width, height };
+};
+
 const byAlias = <T,>(items: T[], aliasOf: (item: T) => string): Record<string, T[]> => {
   const acc: Record<string, T[]> = {};
   for (const item of items) {

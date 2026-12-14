@@ -262,6 +262,7 @@ pipeline is a single strict sequence, not a 2D graph to roam.
 | `e` | On a nested query's node (a checkpoint, or a table using a named block): expand or collapse its container |
 | `x` | Delete the focused node — a table if `removable`, or, on a checkpoint's node, the checkpoint (as the × on its node does; the tables it sealed stay). On the count line it removes the count, and on the name line, the last stop, the name |
 | `c` | Count the query's rows: ends it with `count:`, drawn as a group's line with no keys, `all rows with # count` (`CountLineNode`). Adding a key or an aggregate there, or picking another function, writes it out as that group (`CanvasStore.countToGroup`) |
+| `]` / `[` | Work on the tab's next or previous expression (query block), going round at either end, as a click on its chip in the strip does (`CanvasStore.cycleExpression`). Only in a tab with several |
 | `u` | Undo the last canvas gesture |
 | `n` | Write (or edit) the note: the comment at the top of the expression — see "The comment" below |
 | `Shift`+`U` | Redo |
@@ -511,6 +512,28 @@ last one, with the same one-expanded-at-a-time rule as checkpoints:
   build it with the blocks above it (`contextFor`).
 - In such a tab the canvas builds every block itself (`refreshBlockAsts`):
   the session builds only the block under the editor's cursor.
+
+**Every expression at once.** In a tab with several expressions (query
+blocks), the canvas also draws the ones it isn't working on, beside the one
+it is (`store/canvas/all-expressions.ts`). Each sits in a frame labelled
+like its chip in the strip (`ExpressionFrameNode.tsx`), in the tab's order:
+earlier ones to the left, later ones to the right. The one worked on has a
+solid frame and stays where it would be on its own. The others are dimmed,
+with dotted frames. A click on one, or `]` / `[`, works on it instead;
+hovering one lifts all of it. The strip moves over to start above the
+first frame.
+
+- The others are drawn only. Their nodes are in `CanvasStore.otherExpressions`,
+  not in `canvasGraph`, with ids prefixed `x<block>:`. So focus, the bar and
+  every gesture keep working on the one expression.
+- Their tables take no clicks of their own: the click goes to the node and
+  switches expressions.
+- When they don't all fit at the smallest zoom, the view fits the one worked
+  on, and the others show at its sides (`fitGraph` in `Canvas.tsx`).
+- The toolbar's switch (three sheets, the middle one filled) turns it off.
+  It shows only in a tab with several expressions. The setting is
+  `GlobalStore.showAllExpressions`, saved as `pine-show-all-expressions`, on
+  by default.
 
 **The limit editor's `per`.** Besides N, the limit editor has an optional
 `per` field: the first N rows of each group of rows sharing those columns.

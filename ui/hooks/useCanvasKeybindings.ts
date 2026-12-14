@@ -389,6 +389,15 @@ export const useCanvasKeybindings = ({ canvasStore, session, global }: CanvasKey
           e.preventDefault();
           void canvasStore.addCount();
           return;
+        // `]` and `[` step to the tab's next or previous expression, going
+        // round at either end, as a click on its chip in the strip does.
+        // Vim's own pair for next/previous (`]q`, `[c`), and free here.
+        case ']':
+        case '[':
+          if (!canvasStore.hasSeveralExpressions) return;
+          e.preventDefault();
+          canvasStore.cycleExpression(e.key === ']' ? 1 : -1);
+          return;
         case 'u':
           if (canvasStore.canUndo) {
             e.preventDefault();

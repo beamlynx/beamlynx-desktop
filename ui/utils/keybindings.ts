@@ -68,6 +68,12 @@ export interface KeybindingConfig {
   combos: ComboEntry[];
   /** Command ID to execute (if this keybinding triggers a command) */
   commandId?: string;
+  /**
+   * A key that types a character, with no modifier (`?`). It fires only
+   * when nothing that takes typing has the keyboard: a text field, an
+   * editor, a list's filter or the results grid. Elsewhere the key types.
+   */
+  bareKey?: boolean;
 }
 
 /**
@@ -88,7 +94,7 @@ const isMac =
  * @param key - The main key (e.g., 'P', 'T', 'A')
  * @returns Platform-appropriate display string
  */
-function createKeybindingDisplay(modifiers: ('ctrl' | 'shift' | 'alt')[], key: string): string {
+export function createKeybindingDisplay(modifiers: ('ctrl' | 'shift' | 'alt')[], key: string): string {
   if (isMac) {
     const symbols: string[] = modifiers.map(mod => {
       switch (mod) {
@@ -283,6 +289,18 @@ export const KEYBINDINGS: KeybindingConfig[] = [
     display: isDesktop() ? createKeybindingDisplay(['ctrl'], 'O') : '',
     combos: [{ host: 'desktop', combo: { mod: true, shift: false, key: 'o' } }],
     commandId: 'use-recipe',
+  },
+
+  {
+    // Shift+/ on most keyboards, so matched on the character, not the
+    // physical key. The sheet lists every key in the app
+    // (components/KeyboardShortcuts.tsx); `?` again or Escape closes it.
+    name: 'keyboard-shortcuts',
+    description: 'Keyboard Shortcuts',
+    display: '?',
+    combos: [{ combo: { key: '?', mod: false, alt: false } }],
+    commandId: 'keyboard-shortcuts',
+    bareKey: true,
   },
 
   // App-level keybindings

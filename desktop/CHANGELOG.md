@@ -6,6 +6,9 @@ log follows the conventions of [keepachangelog.com](http://keepachangelog.com/).
 ## [Unreleased]
 ### Added
 - **Test a new connection before you save it.** Add connection has a Test button that checks the database answers, without saving it or changing your tab. The Connect button is now Save.
+- **See every expression of a tab on the canvas at once.** When a tab has several expressions, the others are drawn beside the one you work on, dimmed. Click one to work on it. A switch at the top left of the canvas hides them when it gets crowded.
+- **`]` and `[` step to the next or previous expression** of a tab on the canvas.
+- **Press `?` to see every keyboard shortcut** in one place. It's also in the command search, as Keyboard Shortcuts.
 
 ### Fixed
 - **The list of databases at the top left scrolls with the theme's scrollbar.** It used to show the system's own scrollbar, which stood out on the dark themes.

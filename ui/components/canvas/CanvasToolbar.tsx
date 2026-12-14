@@ -92,6 +92,18 @@ const ResetLayout = () => (
   </svg>
 );
 
+/**
+ * Three sheets side by side, the middle one inked in: one expression worked
+ * on, the others laid out beside it. Square corners, like the other icons.
+ */
+const AllExpressions = () => (
+  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden>
+    <rect x="0.75" y="4.5" width="3.5" height="7" stroke="currentColor" strokeWidth="1.2" strokeDasharray="1.5 1.2" />
+    <rect x="5.5" y="3" width="5" height="10" fill="currentColor" />
+    <rect x="11.75" y="4.5" width="3.5" height="7" stroke="currentColor" strokeWidth="1.2" strokeDasharray="1.5 1.2" />
+  </svg>
+);
+
 const iconButtonStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -241,6 +253,30 @@ const CanvasToolbar: React.FC<{ canvasStore: CanvasStore; extraAction?: CanvasTo
             <Divider />
             <span title={extraAction.tooltip} style={iconButtonStyle} onClick={extraAction.onClick}>
               {extraAction.icon}
+            </span>
+          </>
+        )}
+        {/* Only in a tab with several expressions: the others drawn beside
+            this one, dimmed. Lit when on. */}
+        {canvasStore.hasSeveralExpressions && (
+          <>
+            <Divider />
+            <span
+              data-testid="canvas-show-all-expressions"
+              role="switch"
+              aria-checked={global.showAllExpressions}
+              title={
+                global.showAllExpressions
+                  ? 'Showing every expression in this tab - click to show only the one you work on'
+                  : 'Show every expression in this tab, the others dimmed. [ and ] step through them'
+              }
+              style={{
+                ...iconButtonStyle,
+                color: global.showAllExpressions ? 'var(--canvas-trace)' : 'var(--canvas-text-dim)',
+              }}
+              onClick={() => global.toggleShowAllExpressions()}
+            >
+              <AllExpressions />
             </span>
           </>
         )}

@@ -10,6 +10,17 @@ interface GlobalKeybindingsProps {
 }
 
 /**
+ * Whether the key goes to something that takes typing: a text field, an
+ * editor (CodeMirror keeps `session.textInputFocused`), or the results grid,
+ * where typing starts editing a cell. A bare key (`?`) is theirs there.
+ */
+const takesTyping = (e: KeyboardEvent, session: Session): boolean => {
+  if (session.textInputFocused) return true;
+  const target = e.target instanceof Element ? e.target : null;
+  return !!target?.closest('input, textarea, [contenteditable="true"], [data-results-grid]');
+};
+
+/**
  * Global keyboard shortcuts that work application-wide regardless of focus state.
  *
  * These are different from input-specific shortcuts (like Ctrl+Enter) which only
@@ -25,6 +36,7 @@ export const useGlobalKeybindings = ({ session, global }: GlobalKeybindingsProps
       // Check all keybindings from the registry
       KEYBINDINGS.forEach(config => {
         if (!keybindingMatches(config, e)) return;
+        if (config.bareKey && takesTyping(e, session)) return;
 
         // If this keybinding has a command ID, execute the command
         if (config.commandId) {

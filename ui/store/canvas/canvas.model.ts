@@ -162,7 +162,30 @@ export const COUNT_NODE_ID = '__count__';
 export type CanvasNameNodeData = { width: number; name: string };
 export type CanvasNameNode = Node<CanvasNameNodeData>;
 export const NAME_NODE_ID = '__name__';
+/**
+ * With every expression shown (GlobalStore.showAllExpressions), the box
+ * around one expression's graph, labelled like its chip in the strip
+ * (ExpressionFrameNode.tsx). An expression is one query block of the tab.
+ * The one the canvas works on is drawn in full; the others are dimmed, and
+ * a click on one switches to it.
+ */
+export type CanvasExpressionFrameNodeData = {
+  block: number;
+  label: string;
+  active: boolean;
+  width: number;
+  height: number;
+};
+export type CanvasExpressionFrameNode = Node<CanvasExpressionFrameNodeData>;
+/** The id of a node drawn from another expression, while every expression is shown. */
+export const otherExpressionId = (block: number, id: string) => `x${block}:${id}`;
+/** The expression a node drawn by otherExpressionId belongs to, or null for any other node. */
+export const otherExpressionOf = (id: string): number | null => {
+  const m = /^x(\d+):/.exec(id);
+  return m ? Number(m[1]) : null;
+};
 export type CanvasNode =
+  | CanvasExpressionFrameNode
   | CanvasTableNode
   | CanvasStartNode
   | CanvasContainerNode
@@ -188,6 +211,8 @@ export type CanvasEdge = Edge & {
    * another, as a table or after `in` (see lineage.ts).
    */
   derivation?: 'table' | 'in';
+  /** A join of another expression, drawn dimmed while every expression is shown (all-expressions.ts). */
+  otherExpression?: boolean;
 };
 
 export type CanvasGraph = {

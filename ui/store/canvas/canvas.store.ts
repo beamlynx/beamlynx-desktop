@@ -1,4 +1,4 @@
-import { comparer, makeAutoObservable, observable, reaction, runInAction } from 'mobx';
+import { comparer, computed, makeAutoObservable, observable, reaction, runInAction } from 'mobx';
 import { Ast, ColumnHint, columnName, PathHint, TableHint, whereConditions, whereLiteral } from '../client';
 import { columnGroupName, tableNameOf } from '../column-groups';
 import { Session } from '../session';
@@ -28,6 +28,7 @@ import {
   WhereDraft,
 } from './canvas.model';
 import { buildCanvasGraph, expansionOf, NamedBlock, newCheckpointName, whereEntriesFor } from './layout';
+import { ExpressionGraph, noOtherExpressions, OtherExpressions, otherExpressionsLayout } from './all-expressions';
 import {
   blockName,
   contextFor,
@@ -572,8 +573,13 @@ export class CanvasStore {
 
   constructor(session: Session) {
     this.session = session;
-    makeAutoObservable<CanvasStore, 'session' | 'blockAstsSeq'>(this, {
+    makeAutoObservable<CanvasStore, 'session' | 'blockAstsSeq' | 'otherGraphs'>(this, {
       session: false,
+      // A cache otherExpressions keeps for itself, not state anything shows.
+      otherGraphs: false,
+      // A keystroke in the expression worked on gives the same layout of the
+      // others: compared by value, so the canvas isn't handed new nodes.
+      otherExpressions: computed({ equals: comparer.structural }),
       // Built whole and replaced whole, never edited in place. As deep
       // observables, every build wrapped each node and AST in Proxies.
       canvasGraph: observable.ref,
@@ -728,6 +734,75 @@ export class CanvasStore {
     }
   }
 
+  /** Whether the tab has more than one expression (query block), so there is another to show or step to. */
+  get hasSeveralExpressions(): boolean {
+    return this.multiBlock;
+  }
+
+  /**
+   * Whether the canvas shows the tab's other expressions (query blocks)
+   * beside the one it works on (GlobalStore.showAllExpressions).
+   */
+  get showsAllExpressions(): boolean {
+    return this.multiBlock && !!this.session.globalStore?.showAllExpressions;
+  }
+
+  /**
+   * The tab's other expressions, drawn dimmed beside the one the canvas
+   * works on, with a frame around each (all-expressions.ts). Empty unless
+   * showsAllExpressions. Drawn only: none of it is in canvasGraph.
+   */
+  get otherExpressions(): OtherExpressions {
+    if (!this.showsAllExpressions) return noOtherExpressions;
+    const main = this.mainBlock;
+    const labels = this.lineage.blocks.map(b => b.label);
+    // Each other expression is laid out once per build of it: typing in the
+    // one worked on changes neither its text nor its AST. Only what this
+    // call used is kept.
+    const cache = new Map<Ast, CanvasGraph | null>();
+    const expressions: ExpressionGraph[] = this.tab.queries.map((_, k) => {
+      if (k === main) return { label: labels[k], graph: null };
+      const text = this.textOf(k);
+      const ast = this.astOf(k);
+      if (!ast || !ast['selected-tables'] || !ast.ranges || text.trim() === '') return { label: labels[k], graph: null };
+      const graph = this.otherGraphs.has(ast) ? this.otherGraphs.get(ast)! : this.layOutOther(text, ast);
+      cache.set(ast, graph);
+      return { label: labels[k], graph };
+    });
+    this.otherGraphs = cache;
+    return otherExpressionsLayout(this.canvasGraph, main, expressions);
+  }
+
+  /** The other expressions' graphs, by the build they were laid out from (otherExpressions). */
+  private otherGraphs = new Map<Ast, CanvasGraph | null>();
+
+  /** Another expression's graph, on its own: no strip, no nested queries, no name line. */
+  private layOutOther(text: string, ast: Ast): CanvasGraph | null {
+    try {
+      const segments = segmentsFromAst(text, ast);
+      return buildCanvasGraph(ast, {}, null, [], undefined, writeOf(segments), describeOf(segments), endsInCount(text));
+    } catch {
+      return null;
+    }
+  }
+
+  /** Another expression the pointer rests on, while every one is shown: Canvas.tsx lifts it. */
+  hoveredExpression: number | null = null;
+
+  setHoveredExpression(block: number | null) {
+    this.hoveredExpression = block;
+  }
+
+  /**
+   * Work on the tab's next expression (`]`), or the previous one (`[`),
+   * going round at either end. The same as clicking its chip in the strip.
+   */
+  cycleExpression(step: 1 | -1) {
+    const count = this.tab.queries.length;
+    if (count < 2) return;
+    this.selectQuery((this.mainBlock + step + count) % count);
+  }
+
   /**
    * The tab's query block: the text every gesture, probe and range offset
    * works on. The same as session.expression unless the tab has values blocks
@@ -825,6 +900,7 @@ export class CanvasStore {
   selectQuery(block: number) {
     const at = this.tab.queries[block];
     if (at === undefined || block === this.mainBlock) return;
+    this.hoveredExpression = null;
     this.session.moveCursorToLine(this.tab.blocks[at].startLine);
   }
 
@@ -871,7 +947,11 @@ export class CanvasStore {
   }
 
   setNodePosition(id: string, position: { x: number; y: number }) {
-    if (id.startsWith('lineage:')) this.stripPositions = { ...this.stripPositions, [id]: position };
+    // With every expression shown, the strip is drawn moved over to the
+    // first frame (all-expressions.ts): keep where it would be without that.
+    const shift = this.otherExpressions.stripShift;
+    if (id.startsWith('lineage:'))
+      this.stripPositions = { ...this.stripPositions, [id]: { x: position.x - shift, y: position.y } };
     else this.positions[this.mainBlock] = { ...this.positions[this.mainBlock], [id]: position };
     // A dropped strip chip can make the strip taller, and a dropped table
     // can resize its container: lay the rest out again around it.

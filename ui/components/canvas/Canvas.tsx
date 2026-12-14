@@ -4,6 +4,7 @@ import ReactFlow, {
   Background,
   BackgroundVariant,
   ConnectionLineType,
+  getRectOfNodes,
   Node,
   NodeTypes,
   PanOnScrollMode,
@@ -17,8 +18,11 @@ import { useStores } from '../../store/store-container';
 import { CanvasStore } from '../../store/canvas/canvas.store';
 import {
   CanvasContainerNodeData,
+  CanvasExpressionFrameNodeData,
   CanvasLineageNodeData,
   CanvasNode,
+  otherExpressionId,
+  otherExpressionOf,
   CanvasStartNodeData,
   CanvasTableNodeData,
   START_NODE_ID,
@@ -40,6 +44,7 @@ import CanvasVariables from './CanvasVariables';
 import LineageNode from './nodes/LineageNode';
 import CountLineNode from './nodes/CountLineNode';
 import NameLineNode from './nodes/NameLineNode';
+import ExpressionFrameNode from './nodes/ExpressionFrameNode';
 import LineageEdge from './edges/LineageEdge';
 
 const nodeTypes: NodeTypes = {
@@ -49,6 +54,7 @@ const nodeTypes: NodeTypes = {
   'lineage-node': LineageNode,
   'count-line': CountLineNode,
   'name-line': NameLineNode,
+  'expression-frame': ExpressionFrameNode,
 };
 
 const edgeTypes = { trace: TraceEdge, lineage: LineageEdge };
@@ -98,18 +104,57 @@ const Flow: React.FC<{
   // An empty query shows the start node, whose click picks the first table.
   // A query of a tab with several (a new one is only a comment) has the
   // strip above it: the start node goes under the strip.
+  // With every expression shown, the tab's other expressions are drawn
+  // beside this one, dimmed, each in a frame (store/canvas/all-expressions.ts).
+  // They are drawn only; canvasGraph stays the one expression.
+  const others = canvasStore.otherExpressions;
   const derivedNodes: CanvasNode[] = useMemo(() => {
+    // The strip starts over the first frame while every expression is shown.
+    const shifted = others.stripShift
+      ? canvasGraph.nodes.map(n =>
+          n.type === 'lineage-node' ? { ...n, position: { x: n.position.x + others.stripShift, y: n.position.y } } : n,
+        )
+      : canvasGraph.nodes;
     const strip = canvasGraph.nodes.filter(n => n.type === 'lineage-node');
-    if (strip.length < canvasGraph.nodes.length) return canvasGraph.nodes;
+    if (strip.length < canvasGraph.nodes.length) return [...others.nodes, ...shifted];
     const below = strip.length
       ? Math.max(...strip.map(n => n.position.y + (n.data as CanvasLineageNodeData).height)) + STRIP_GAP
       : 0;
+    // Under where the strip is laid out, not where it is drawn: that is
+    // where the empty expression's frame is (all-expressions.ts).
     const left = strip.length ? Math.min(...strip.map(n => n.position.x)) : 0;
     return [
-      ...canvasGraph.nodes,
+      ...others.nodes,
+      ...shifted,
       { id: START_NODE_ID, type: 'start-node', position: { x: left, y: below }, data: {} } as CanvasNode,
     ];
-  }, [canvasGraph.nodes]);
+  }, [canvasGraph.nodes, others.nodes, others.stripShift]);
+
+  // A click on another expression's table, or in its frame, works on it.
+  const onNodeClick = useCallback(
+    (_e: React.MouseEvent, node: Node) => {
+      const block =
+        otherExpressionOf(node.id) ??
+        (node.type === 'expression-frame' ? (node.data as CanvasExpressionFrameNodeData).block : null);
+      if (block !== null) canvasStore.selectQuery(block);
+    },
+    [canvasStore],
+  );
+  // Hovering another expression lifts all of it, not only the table under
+  // the pointer: its nodes share the id prefix ReactFlow puts in data-id.
+  const onNodeMouseEnter = useCallback(
+    (_e: React.MouseEvent, node: Node) => {
+      const block = otherExpressionOf(node.id);
+      if (block !== null) canvasStore.setHoveredExpression(block);
+    },
+    [canvasStore],
+  );
+  const onNodeMouseLeave = useCallback(
+    (_e: React.MouseEvent, node: Node) => {
+      if (otherExpressionOf(node.id) !== null) canvasStore.setHoveredExpression(null);
+    },
+    [canvasStore],
+  );
 
   // ReactFlow's `nodes` prop is "controlled", but that doesn't mean it can
   // be handed a fresh MobX-derived array directly on every render - without
@@ -151,7 +196,12 @@ const Flow: React.FC<{
         selectable: false,
         style: { ...n.style, pointerEvents: 'none' as const },
       }));
-    setNodes([...leaving, ...derivedNodes.map(n => (was.has(n.id) ? n : { ...n, className: 'canvas-entering' }))]);
+    setNodes([
+      ...leaving,
+      ...derivedNodes.map(n =>
+        was.has(n.id) ? n : { ...n, className: [n.className, 'canvas-entering'].filter(Boolean).join(' ') },
+      ),
+    ]);
     if (leaving.length === 0) return;
     const t = setTimeout(() => setNodes(ns => ns.filter(n => n.className !== 'canvas-exiting')), NESTED_MOTION_MS);
     return () => clearTimeout(t);
@@ -161,6 +211,23 @@ const Flow: React.FC<{
   // stays, like a dragged table: the graph then only pans the table the
   // keyboard is on (often the one just added) into it. Reset layout forgets
   // the user's view and fits again.
+  //
+  // With every expression shown, the fit takes them all in when they fit at
+  // the smallest zoom. When they don't, it fits the one worked on, and the
+  // others show at its sides: fitting them all would leave it off the edge.
+  const fitGraph = () => {
+    const area = graphArea.current;
+    const frame = canvasStore.showsAllExpressions
+      ? reactFlowInstance.getNode(`frame:${canvasStore.mainBlock}`)
+      : undefined;
+    if (frame && area) {
+      const all = getRectOfNodes(reactFlowInstance.getNodes());
+      const zoom = Math.min(area.clientWidth / all.width, area.clientHeight / all.height) * 0.9;
+      // Capped, so the neighbours still show at its sides.
+      if (zoom < MIN_ZOOM) return reactFlowInstance.fitView({ duration: 200, nodes: [frame], maxZoom: 0.8 });
+    }
+    reactFlowInstance.fitView({ duration: 200 });
+  };
   const lastBlock = useRef(canvasStore.mainBlock);
   useEffect(() => {
     if (derivedNodes.length === 0) return;
@@ -170,7 +237,7 @@ const Flow: React.FC<{
       // Under an open bar list, the graph keeps clear of it instead (useRoomForBarList).
       if (room.listOpen) return room.makeRoom();
       const view = canvasStore.userView;
-      if (!view) return reactFlowInstance.fitView({ duration: 200 });
+      if (!view) return fitGraph();
       // Back on a block, its own view comes back.
       const from = switched ? view : reactFlowInstance.getViewport();
       const next = focusIntoView(reactFlowInstance, canvasStore, graphArea, from) ?? (switched ? from : null);
@@ -289,6 +356,24 @@ const Flow: React.FC<{
     return base;
   }), [canvasGraph.edges]);
 
+  // Another expression's joins: a plain line, with no join-type icon to
+  // click, dimmed with its tables (`.canvas-other-expression` in globals.css).
+  const otherEdges = useMemo(
+    () =>
+      others.edges.map(e => ({
+        ...e,
+        selectable: false,
+        focusable: false,
+        type: e.derivation ? 'lineage' : 'trace',
+        className: 'canvas-other-expression',
+        style: { stroke: 'var(--canvas-node-border)', strokeWidth: 1.5 },
+        data: e.derivation ? { use: e.derivation } : {},
+      })),
+    [others.edges],
+  );
+  const allEdges = useMemo(() => [...otherEdges, ...edges], [otherEdges, edges]);
+  const hovered = canvasStore.hoveredExpression;
+
   return (
     <div
       style={{
@@ -298,6 +383,10 @@ const Flow: React.FC<{
         background: 'var(--canvas-bg)',
       }}
     >
+      {/* Hovering another expression lifts all of it: its nodes' ids share a prefix. */}
+      {hovered !== null && (
+        <style>{`.canvas-flow .react-flow__node.canvas-other-expression[data-id^="${otherExpressionId(hovered, '')}"] { opacity: 0.75; }`}</style>
+      )}
       {!canvasGraph.parsing && canvasStore.isConnecting && (
         <Banner variant="info">Connecting…</Banner>
       )}
@@ -327,7 +416,7 @@ const Flow: React.FC<{
         <ReactFlow
           className="canvas-flow"
           nodes={nodes}
-          edges={edges}
+          edges={allEdges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
@@ -335,6 +424,9 @@ const Flow: React.FC<{
           onMoveStart={room.onMoveStart}
           onMoveEnd={onMoveEnd}
           onSelectionChange={onSelectionChange}
+          onNodeClick={onNodeClick}
+          onNodeMouseEnter={onNodeMouseEnter}
+          onNodeMouseLeave={onNodeMouseLeave}
           onPaneContextMenu={suppressContextMenu}
           onNodeContextMenu={suppressContextMenu}
           connectionLineType={ConnectionLineType.Bezier}

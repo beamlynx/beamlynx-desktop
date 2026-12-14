@@ -476,6 +476,31 @@ export class GlobalStore {
     setUserPreference(STORAGE_KEYS.SHOW_HIDDEN_SQL_COLUMNS, value);
   }
 
+  // A tab with several expressions: whether the canvas shows the others,
+  // dimmed, beside the one it works on (store/canvas/all-expressions.ts). On
+  // by default; the canvas toolbar's switch turns it off when it gets crowded.
+  _showAllExpressions: boolean;
+
+  get showAllExpressions(): boolean {
+    return this._showAllExpressions;
+  }
+
+  set showAllExpressions(value: boolean) {
+    this._showAllExpressions = value;
+    setUserPreference(STORAGE_KEYS.SHOW_ALL_EXPRESSIONS, value);
+  }
+
+  public toggleShowAllExpressions() {
+    this.showAllExpressions = !this.showAllExpressions;
+  }
+
+  // The keyboard shortcuts sheet (KeyboardShortcuts.tsx), opened with `?`.
+  showShortcuts = false;
+
+  public setShowShortcuts(show: boolean) {
+    this.showShortcuts = show;
+  }
+
   public toggleShowHiddenSqlColumns() {
     this.showHiddenSqlColumns = !this.showHiddenSqlColumns;
   }
@@ -773,6 +798,7 @@ export class GlobalStore {
     this._pineTableColorsEnabled = getUserPreference(STORAGE_KEYS.PINE_TABLE_COLORS, false, isBoolean);
     this._autoRunEnabled = getUserPreference(STORAGE_KEYS.AUTO_RUN_ENABLED, true, isBoolean);
     this._showHiddenSqlColumns = getUserPreference(STORAGE_KEYS.SHOW_HIDDEN_SQL_COLUMNS, false, isBoolean);
+    this._showAllExpressions = getUserPreference(STORAGE_KEYS.SHOW_ALL_EXPRESSIONS, true, isBoolean);
     this._sideRailExpanded = getUserPreference(STORAGE_KEYS.SIDE_RAIL_EXPANDED, false, isBoolean);
     this._newLayoutPanelVisible = getUserPreference(STORAGE_KEYS.NEW_LAYOUT_PANEL_VISIBLE, false, isBoolean);
     this._newLayoutOrientation = getUserPreference<'horizontal' | 'vertical'>(

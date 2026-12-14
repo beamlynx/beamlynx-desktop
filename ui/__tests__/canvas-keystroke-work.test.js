@@ -107,6 +107,32 @@ test('in a tab of several queries, typing dims the canvas once and lays nothing 
   stop();
 });
 
+test('with every expression shown, typing lays none of the others out again', () => {
+  const session = new Session('keys', { connections: [], accessPolicies: [], showAllExpressions: true });
+  session.connectionId = 'conn-1';
+  session.expression = TAB;
+  const store = new CanvasStore(session);
+  const stop = store.start();
+  store.blockAsts = [
+    { text: store.textOf(0), ast: named.block },
+    { text: store.textOf(1), ast: named.main },
+  ];
+  let drawn = 0;
+  const stopCount = reaction(
+    () => store.otherExpressions,
+    () => drawn++,
+  );
+  assert.ok(store.otherExpressions.nodes.some(n => n.id.startsWith('x0:')));
+
+  layouts = 0;
+  for (const ch of ' | l: 3') session.expression += ch;
+  assert.equal(layouts, 0);
+  // The canvas isn't handed new nodes for them either.
+  assert.equal(drawn, 0);
+  stopCount();
+  stop();
+});
+
 test('moving the cursor to another query draws that query', () => {
   const { session, store, stop } = multiBlock();
   layouts = 0;

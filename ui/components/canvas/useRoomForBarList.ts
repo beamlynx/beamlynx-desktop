@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { ReactFlowInstance, getRectOfNodes } from 'reactflow';
 import { CanvasStore } from '../../store/canvas/canvas.store';
-import { PickerAnchor } from '../../store/canvas/canvas.model';
+import { otherExpressionOf, PickerAnchor } from '../../store/canvas/canvas.model';
 import { Viewport, roomForList } from '../../store/canvas/room-for-list';
 import { barListTop } from './Picker';
 import { focusIntoView } from './focus-into-view';
@@ -39,7 +39,18 @@ export const useRoomForBarList = (
     (duration = 200) => {
       const at = anchorRef.current;
       const box = container.current?.getBoundingClientRect();
-      const nodes = flow.getNodes().filter(n => n.width && n.height && n.className !== 'canvas-exiting');
+      // Only the expression worked on: with every expression shown, the
+      // others and their frames would zoom it out to make room for them too.
+      const nodes = flow
+        .getNodes()
+        .filter(
+          n =>
+            n.width &&
+            n.height &&
+            n.className !== 'canvas-exiting' &&
+            n.type !== 'expression-frame' &&
+            otherExpressionOf(n.id) === null,
+        );
       if (!at || !box || nodes.length === 0) return;
       const focusId = canvasStore.focusedAlias ?? canvasStore.operationAnchor;
       const node = focusId ? flow.getNode(focusId) : undefined;

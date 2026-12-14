@@ -334,6 +334,14 @@ const COMMANDS: Command[] = [
     isEnabled: ALWAYS_ENABLED,
   },
   {
+    // The canvas toolbar's switch, shown only in a tab with several expressions.
+    id: 'toggle-show-all-expressions',
+    label: 'Show All Expressions on the Canvas',
+    category: 'View',
+    handler: global => global.toggleShowAllExpressions(),
+    isEnabled: ALWAYS_ENABLED,
+  },
+  {
     id: 'toggle-pine-panel',
     label: 'Toggle Pine Panel',
     category: 'View',
@@ -383,6 +391,14 @@ const COMMANDS: Command[] = [
     label: 'Show Changelog',
     category: 'Help',
     handler: global => global.setShowChangelog(true),
+    isEnabled: ALWAYS_ENABLED,
+  },
+  {
+    // `?` toggles the sheet, so the same key closes it.
+    id: 'keyboard-shortcuts',
+    label: 'Keyboard Shortcuts',
+    category: 'Help',
+    handler: global => global.setShowShortcuts(!global.showShortcuts),
     isEnabled: ALWAYS_ENABLED,
   },
 ];
