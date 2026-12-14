@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file. This change
 log follows the conventions of [keepachangelog.com](http://keepachangelog.com/).
 
 ## [Unreleased]
+### Added
+- **Test a new connection before you save it.** Add connection has a Test button that checks the database answers, without saving it or changing your tab. The Connect button is now Save.
+
 ### Fixed
 - **The list of databases at the top left scrolls with the theme's scrollbar.** It used to show the system's own scrollbar, which stood out on the dark themes.
 

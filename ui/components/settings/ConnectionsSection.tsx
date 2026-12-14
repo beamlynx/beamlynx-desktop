@@ -167,6 +167,9 @@ const AddConnectionForm = ({
   );
   const [connecting, setConnecting] = useState(false);
   const [connected, setConnected] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [tested, setTested] = useState(false);
+  const testRun = useRef(0);
 
   const isSqlite = dbType === 'sqlite';
   const dbTypeOptions = isDesktop() ? DB_TYPES : DB_TYPES.filter(t => t.value !== 'sqlite');
@@ -241,19 +244,51 @@ const AddConnectionForm = ({
     }
   };
 
+  const params = () => ({
+    dbHost: isSqlite ? '' : dbHost,
+    dbPort: isSqlite ? '' : dbPort,
+    dbName: isSqlite ? dbName.trim() : dbName,
+    dbUser: isSqlite ? '' : dbUser,
+    dbPassword: isSqlite ? '' : dbPassword,
+    dbType,
+  });
+
+  // A test result belongs to the values it was run on: editing any of
+  // them clears it, so "Connection works" never describes other values.
+  useEffect(() => {
+    testRun.current++;
+    setTested(false);
+  }, [dbType, dbHost, dbPort, dbName, dbUser, dbPassword]);
+
+  const handleTest = async () => {
+    if (connected || connecting || testing) {
+      return;
+    }
+    // Read when the button is pressed, so a result that arrives after an
+    // edit doesn't claim the edited values work.
+    const run = ++testRun.current;
+    try {
+      setTesting(true);
+      setTested(false);
+      setError('');
+      await global.testConnection(params());
+      if (run === testRun.current) setTested(true);
+    } catch (error) {
+      if (run === testRun.current) setError((error as Error)?.message ?? 'Unknown error');
+    } finally {
+      setTesting(false);
+    }
+  };
+
   const handleConnect = async () => {
-    if (connected || connecting) {
+    if (connected || connecting || testing) {
       return;
     }
     try {
       setConnecting(true);
+      setTested(false);
       const connectionId = await global.connect({
-        dbHost: isSqlite ? '' : dbHost,
-        dbPort: isSqlite ? '' : dbPort,
-        dbName: isSqlite ? dbName.trim() : dbName,
-        dbUser: isSqlite ? '' : dbUser,
-        dbPassword: isSqlite ? '' : dbPassword,
-        dbType,
+        ...params(),
         label: label.trim() || undefined,
       });
       console.debug('Database connection created with ID:', connectionId);
@@ -279,14 +314,14 @@ const AddConnectionForm = ({
       }}
       sx={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}
     >
-      {/* Only the fields scroll -- Cancel/Connect stay pinned below as a
+      {/* Only the fields scroll -- Cancel, Test and Save stay pinned below as a
           fixed footer (same pattern as the connections list's "+ Add"
           button) so the primary action is never a scroll away. */}
       <Box className="styled-scrollbar" sx={{ flex: 1, minHeight: 0, overflowY: 'auto', pr: 1.5 }}>
-        {!connected && !error && (
+        {!connected && !tested && !error && (
           <SecurityNotice persistenceAvailable={global.credentialsStatus?.persistenceAvailable} />
         )}
-        {connected && !error && (
+        {(connected || tested) && !error && (
           <Alert
             severity="success"
             sx={{
@@ -305,7 +340,7 @@ const AddConnectionForm = ({
               },
             }}
           >
-            Connected!
+            {connected ? 'Saved and connected.' : 'Connection works. Save it to start querying.'}
           </Alert>
         )}
         {(error || connectionStringError) && (
@@ -521,9 +556,11 @@ const AddConnectionForm = ({
           flexShrink: 0,
           mt: 2,
           display: 'flex',
-          flexWrap: 'wrap',
-          gap: 2,
-          justifyContent: 'space-between',
+          gap: 1.5,
+          // Test and Save keep their width while they read "Testing..." or
+          // "Saving...", so pressing one never moves the other.
+          '& .MuiButton-root': { whiteSpace: 'nowrap' },
+          '& .MuiButton-root[data-fixed-width]': { minWidth: 120 },
         }}
       >
         <Button
@@ -541,10 +578,29 @@ const AddConnectionForm = ({
         >
           {connected ? 'Done' : 'Cancel'}
         </Button>
+        <Box sx={{ flex: 1 }} />
+        <Button
+          type="button"
+          variant="outlined"
+          data-fixed-width
+          onClick={handleTest}
+          disabled={!!connected || connecting || testing || (isSqlite && !dbName.trim())}
+          sx={{
+            borderColor: 'var(--primary-color)',
+            color: 'var(--primary-color)',
+            '&:hover': {
+              borderColor: 'var(--primary-color)',
+              backgroundColor: 'var(--node-column-bg)',
+            },
+          }}
+        >
+          {testing ? 'Testing...' : 'Test'}
+        </Button>
         <Button
           type="submit"
           variant="contained"
-          disabled={!!connected || connecting || (isSqlite && !dbName.trim())}
+          data-fixed-width
+          disabled={!!connected || connecting || testing || (isSqlite && !dbName.trim())}
           sx={{
             backgroundColor: 'var(--primary-color)',
             color: 'var(--primary-text-color)',
@@ -556,7 +612,7 @@ const AddConnectionForm = ({
             },
           }}
         >
-          {connected ? 'Connected' : connecting ? 'Connecting...' : 'Connect'}
+          {connected ? 'Saved' : connecting ? 'Saving...' : 'Save'}
         </Button>
       </Box>
     </Box>
@@ -1205,7 +1261,7 @@ const ConnectionsSection = () => {
           Add connection
         </Typography>
         {/* AddConnectionForm manages its own internal scroll (fields) vs.
-            fixed footer (Cancel/Connect) split -- this just sizes the space
+            fixed footer (Cancel, Test, Save) split -- this just sizes the space
             it fills, it must not scroll itself or the footer would scroll
             away again. */}
         <Box sx={{ flex: 1, minHeight: 0 }}>
