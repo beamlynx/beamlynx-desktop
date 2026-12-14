@@ -283,6 +283,23 @@ body.is-resizing {
   }
 }
 
+/* The tab's other expressions, while every one is shown
+   (store/canvas/all-expressions.ts): drawn faintly, like construction lines
+   next to the drawing being worked on. Nothing inside takes a click: the
+   node itself does, and works on that expression. Hovering one lifts the
+   whole expression (Canvas.tsx). */
+.canvas-flow .react-flow__node.canvas-other-expression {
+  opacity: 0.35;
+  filter: saturate(0.4);
+  cursor: pointer;
+}
+.canvas-flow .react-flow__node.canvas-other-expression * {
+  pointer-events: none !important;
+}
+.canvas-flow .react-flow__edge.canvas-other-expression {
+  opacity: 0.35;
+}
+
 /* Canvas: expanding or collapsing a nested query (components/canvas/Canvas.tsx).
    Nodes that stay move to their new place; a node that appears grows in, and
    one that goes shrinks out - a container collapsing into the node below it.
@@ -307,6 +324,9 @@ body.is-resizing {
   }
   .canvas-flow .react-flow__node.canvas-exiting > div {
     animation: canvas-shrink 250ms ease-in-out forwards;
+  }
+  .canvas-flow .react-flow__node.canvas-other-expression {
+    transition: transform 250ms ease-in-out, opacity 150ms ease-out;
   }
   /* The operation bar (components/canvas/OperationBar.tsx): selecting another
      table while it is open brings that table's actions in again, one after

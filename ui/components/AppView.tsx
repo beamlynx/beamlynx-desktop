@@ -29,6 +29,7 @@ import { useHasBeenTrue } from '../hooks/useHasBeenTrue';
 // they still animate closed.
 const AnalysisModal = dynamic(() => import('./AnalysisModal'), { ssr: false });
 const ChangelogModal = dynamic(() => import('./ChangelogModal'), { ssr: false });
+const KeyboardShortcuts = dynamic(() => import('./KeyboardShortcuts'), { ssr: false });
 
 // The hosted playground's backend has been intentionally shut down (not a
 // bug) -- send visitors to the download page instead. The redirect is a
@@ -71,6 +72,7 @@ const AppView = observer(() => {
   const [hasUnreadUpdates, setHasUnreadUpdates] = useState(false);
   const analysisOpened = useHasBeenTrue(global.showAnalysis);
   const changelogOpened = useHasBeenTrue(global.showChangelog);
+  const shortcutsOpened = useHasBeenTrue(global.showShortcuts);
   // The docked Settings panel is a sibling of PineTabs, not part of
   // NewLayoutView, since global.showSettings is app-wide state rather than
   // per-session: nesting the dock inside a specific tab's own render tree
@@ -179,6 +181,9 @@ const AppView = observer(() => {
     <>
       {analysisOpened && <AnalysisModal />}
       {changelogOpened && <ChangelogModal open={global.showChangelog} onClose={handleCloseChangelog} />}
+      {shortcutsOpened && (
+        <KeyboardShortcuts open={global.showShortcuts} onClose={() => global.setShowShortcuts(false)} />
+      )}
       <CommandPalette />
       <ChangeConnectionModal />
       {/* Hidden entirely in Zen mode, not just visually de-emphasized -- Zen
