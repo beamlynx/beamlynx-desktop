@@ -2370,6 +2370,18 @@ export class GlobalStore {
   };
 
   /**
+   * Checks that a connection works, without saving it or putting a tab on
+   * it: the add form's Test button. The pool opened for the check is closed
+   * again, unless a tab already uses it.
+   */
+  testConnection = async (params: ConnectionParams): Promise<void> => {
+    const { id } = await this.establishConnection(params);
+    if (!Object.values(this.sessions).some(s => s.connectionId === id)) {
+      await client.deleteConnection(id).catch(() => undefined);
+    }
+  };
+
+  /**
    * Desktop: saves a connection that was just checked, and gives its saved
    * id, or '' when it couldn't be saved (no OS credential store).
    */
