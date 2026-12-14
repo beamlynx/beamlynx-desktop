@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. This change
 log follows the conventions of [keepachangelog.com](http://keepachangelog.com/).
 
 ## [Unreleased]
+### Added
+- **Test a new connection before you save it.** Add connection has a Test button that checks the database answers, without saving it or changing your tab. The Connect button is now Save.
 
 ## [0.37.1] - 2026-12-01
 ### Fixed
