@@ -515,13 +515,23 @@ last one, with the same one-expanded-at-a-time rule as checkpoints:
 
 **Every expression at once.** In a tab with several expressions (query
 blocks), the canvas also draws the ones it isn't working on, beside the one
-it is (`store/canvas/all-expressions.ts`). Each sits in a frame labelled
-like its chip in the strip (`ExpressionFrameNode.tsx`), in the tab's order:
-earlier ones to the left, later ones to the right. The one worked on has a
-solid frame and stays where it would be on its own. The others are dimmed,
-with dotted frames. A click on one, or `]` / `[`, works on it instead;
-hovering one lifts all of it. The strip moves over to start above the
-first frame.
+it is (`store/canvas/all-expressions.ts`). They sit in a row in the tab's
+order, the first under the start of the strip. Each has a frame labelled
+like its chip in the strip (`ExpressionFrameNode.tsx`). The others are
+dimmed. A click on one, or `]` / `[`, works on it instead; hovering one
+lifts all of it.
+
+- Every expression keeps its place whichever one is worked on. The one
+  worked on is laid out as always, and drawn moved over into its place
+  (`OtherExpressions.mainShift`; `setNodePosition` takes it off again).
+- So switching moves no table. Its nodes are renamed (the `x<block>:`
+  prefix comes or goes), and Canvas.tsx matches them by block and id: the
+  one picked lights up (`canvas-lighting`) and the one left dims
+  (`canvas-dimming`), instead of shrinking out and growing in again.
+- A frame has no outline at rest: the gaps between expressions group them.
+  Hovering another expression gives it a faint dashed outline (`hovered`).
+  Clicking it keeps that same outline for a moment, then it fades (`flash`). The styles are in
+  `styles/globals.css`.
 
 - The others are drawn only. Their nodes are in `CanvasStore.otherExpressions`,
   not in `canvasGraph`, with ids prefixed `x<block>:`. So focus, the bar and
@@ -530,7 +540,17 @@ first frame.
   switches expressions.
 - When they don't all fit at the smallest zoom, the view fits the one worked
   on, and the others show at its sides (`fitGraph` in `Canvas.tsx`).
-- The toolbar's switch (three sheets, the middle one filled) turns it off.
+- Switching to another expression never changes the zoom. A click (on the
+  canvas, or a chip of the strip) leaves the view where it is. Only `]` / `[`
+  pans, as far as it takes to bring the expression into view: its frame with
+  every expression shown, else the table the keyboard is on
+  (`panToExpression` in `Canvas.tsx`, `CanvasStore.takeSteppedByKey`).
+- Picking an expression (a click, `]` / `[`, a chip of the strip) also runs
+  it on its own, while auto-run is on (`Session.autoRunBlock`). It sends the
+  same expressions Run sends with only that block's lines selected: the
+  block, and the named blocks it reads. One that changes data doesn't run,
+  and the run asks pine-lang to refuse writes anyway.
+- The toolbar's switch (stacked layers, the top one filled) turns it off.
   It shows only in a tab with several expressions. The setting is
   `GlobalStore.showAllExpressions`, saved as `pine-show-all-expressions`, on
   by default.

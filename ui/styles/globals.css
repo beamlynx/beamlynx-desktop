@@ -300,6 +300,19 @@ body.is-resizing {
   opacity: 0.35;
 }
 
+/* The frame around each expression (ExpressionFrameNode.tsx) has no outline
+   at rest: the gaps between expressions group them. Hovering another
+   expression outlines it faintly, as what a click works on. The outline is
+   dashed throughout: switching to an expression keeps the same faint dashed
+   outline for a moment, then it fades. */
+.canvas-flow .expression-frame {
+  border: 1.5px dashed transparent;
+  border-radius: 10px;
+}
+.canvas-flow .expression-frame.hovered {
+  border-color: var(--canvas-node-border);
+}
+
 /* Canvas: expanding or collapsing a nested query (components/canvas/Canvas.tsx).
    Nodes that stay move to their new place; a node that appears grows in, and
    one that goes shrinks out - a container collapsing into the node below it.
@@ -328,6 +341,17 @@ body.is-resizing {
   .canvas-flow .react-flow__node.canvas-other-expression {
     transition: transform 250ms ease-in-out, opacity 150ms ease-out;
   }
+  /* Switching expressions: the one picked lights up and the one left dims,
+     where they are. */
+  .canvas-flow .react-flow__node.canvas-lighting {
+    animation: canvas-light-up 300ms ease-out;
+  }
+  .canvas-flow .react-flow__node.canvas-dimming {
+    animation: canvas-dim 300ms ease-out;
+  }
+  .canvas-flow .expression-frame.flash {
+    animation: expression-frame-flash 1400ms ease-out;
+  }
   /* The operation bar (components/canvas/OperationBar.tsx): selecting another
      table while it is open brings that table's actions in again, one after
      another, and an action the last table didn't have glows for a moment. */
@@ -355,6 +379,27 @@ body.is-resizing {
   }
 }
 
+@keyframes canvas-light-up {
+  from {
+    opacity: 0.35;
+    filter: saturate(0.4);
+  }
+}
+@keyframes canvas-dim {
+  from {
+    opacity: 1;
+    filter: none;
+  }
+}
+@keyframes expression-frame-flash {
+  0%,
+  35% {
+    border-color: var(--canvas-node-border);
+  }
+  100% {
+    border-color: transparent;
+  }
+}
 @keyframes canvas-grow {
   from {
     opacity: 0;

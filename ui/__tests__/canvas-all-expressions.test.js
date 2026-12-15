@@ -1,6 +1,6 @@
 // Every expression of a tab on one canvas (store/canvas/all-expressions.ts):
-// the one the canvas works on stays where it is, the others sit beside it in
-// the tab's order, each in a frame. The ASTs are pine-lang's own /build
+// they sit in a row in the tab's order, each in a frame, and keep their
+// places whichever one the canvas works on. The ASTs are pine-lang's own /build
 // output (fixtures/named-block-asts.json).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +29,10 @@ test('an earlier expression sits to the left of the one worked on, which does no
   const drawn = others.nodes.filter(n => otherExpressionOf(n.id) === 0);
   assert.ok(drawn.length > 0);
   assert.ok(drawn.every(n => n.className === 'canvas-other-expression' && !n.draggable && !n.selectable));
-  const mainTables = main.nodes.filter(n => n.type !== 'lineage-node');
+  // The one worked on is drawn moved over by mainShift (Canvas.tsx).
+  const mainTables = main.nodes
+    .filter(n => n.type !== 'lineage-node')
+    .map(n => ({ ...n, position: { x: n.position.x + others.mainShift, y: n.position.y } }));
   assert.ok(right(drawn) < left(mainTables));
   // Its joins name its own nodes.
   assert.ok(others.edges.every(e => otherExpressionOf(e.source) === 0 && otherExpressionOf(e.target) === 0));
@@ -60,8 +63,24 @@ test('a tab with one expression shows nothing more', () => {
   assert.deepEqual(otherExpressionsLayout(main, 0, [{ label: '1', graph: null }]), {
     nodes: [],
     edges: [],
-    stripShift: 0,
+    mainShift: 0,
   });
+});
+
+test('every expression keeps its place whichever one is worked on', () => {
+  const graphs = [buildCanvasGraph(asts.block, {}), buildCanvasGraph(asts.main, {})];
+  const framesWith = active => {
+    const main = buildCanvasGraph(active === 0 ? asts.block : asts.main, {}, undefined, [], lineage(active));
+    const others = otherExpressionsLayout(main, active, [
+      { label: '|= top', graph: graphs[0] },
+      { label: '2', graph: graphs[1] },
+    ]);
+    return others.nodes
+      .filter(n => n.type === 'expression-frame')
+      .sort((a, b) => a.data.block - b.data.block)
+      .map(f => [f.data.block, Math.round(f.position.x), Math.round(f.position.y)]);
+  };
+  assert.deepEqual(framesWith(0), framesWith(1));
 });
 
 test('? opens the shortcuts, as typed with Shift, but not with Ctrl', () => {

@@ -93,14 +93,14 @@ const ResetLayout = () => (
 );
 
 /**
- * Three sheets side by side, the middle one inked in: one expression worked
- * on, the others laid out beside it. Square corners, like the other icons.
+ * Stacked layers: the top one inked in, the one worked on, with the tab's
+ * other expressions as the layers under it.
  */
 const AllExpressions = () => (
   <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden>
-    <rect x="0.75" y="4.5" width="3.5" height="7" stroke="currentColor" strokeWidth="1.2" strokeDasharray="1.5 1.2" />
-    <rect x="5.5" y="3" width="5" height="10" fill="currentColor" />
-    <rect x="11.75" y="4.5" width="3.5" height="7" stroke="currentColor" strokeWidth="1.2" strokeDasharray="1.5 1.2" />
+    <path d="M8 1.5 15 5 8 8.5 1 5Z" fill="currentColor" />
+    <path d="M1.5 8.25 8 11.5l6.5-3.25" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+    <path d="M1.5 11.25 8 14.5l6.5-3.25" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
   </svg>
 );
 

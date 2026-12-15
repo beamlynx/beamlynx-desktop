@@ -30,6 +30,7 @@ import {
 import { useCanvasKeybindings } from '../../hooks/useCanvasKeybindings';
 import { useRoomForBarList } from './useRoomForBarList';
 import { focusIntoView } from './focus-into-view';
+import { intoView } from '../../store/canvas/into-view';
 import { CanvasStoreContext } from './canvas-context';
 import TableNode from './nodes/TableNode';
 import StartNode from './nodes/StartNode';
@@ -109,10 +110,12 @@ const Flow: React.FC<{
   // They are drawn only; canvasGraph stays the one expression.
   const others = canvasStore.otherExpressions;
   const derivedNodes: CanvasNode[] = useMemo(() => {
-    // The strip starts over the first frame while every expression is shown.
-    const shifted = others.stripShift
+    // While every expression is shown, this one is drawn in its place in
+    // the row; the strip stays where it is.
+    const shift = others.mainShift;
+    const shifted = shift
       ? canvasGraph.nodes.map(n =>
-          n.type === 'lineage-node' ? { ...n, position: { x: n.position.x + others.stripShift, y: n.position.y } } : n,
+          n.type === 'lineage-node' ? n : { ...n, position: { x: n.position.x + shift, y: n.position.y } },
         )
       : canvasGraph.nodes;
     const strip = canvasGraph.nodes.filter(n => n.type === 'lineage-node');
@@ -126,9 +129,9 @@ const Flow: React.FC<{
     return [
       ...others.nodes,
       ...shifted,
-      { id: START_NODE_ID, type: 'start-node', position: { x: left, y: below }, data: {} } as CanvasNode,
+      { id: START_NODE_ID, type: 'start-node', position: { x: left + shift, y: below }, data: {} } as CanvasNode,
     ];
-  }, [canvasGraph.nodes, others.nodes, others.stripShift]);
+  }, [canvasGraph.nodes, others.nodes, others.mainShift]);
 
   // A click on another expression's table, or in its frame, works on it.
   const onNodeClick = useCallback(
@@ -177,18 +180,38 @@ const Flow: React.FC<{
   // so a container visibly collapses into its node while another opens.
   // Nodes that stay just move, by a CSS transition on their position.
   const previous = useRef<CanvasNode[] | null>(null);
+  //
+  // With every expression shown, switching expressions renames nodes: the
+  // one worked on drops the `x<block>:` prefix, the one left gets it. A node
+  // that was there under its other name, in the same place, stays: it only
+  // lights up (`canvas-lighting`) or dims (`canvas-dimming`).
+  const previousMain = useRef(canvasStore.mainBlock);
   useEffect(() => {
     const before = previous.current;
+    const beforeMain = previousMain.current;
     previous.current = derivedNodes;
+    previousMain.current = canvasStore.mainBlock;
     // The first graph, and a switch between tabs or connections, just appear.
     if (!before || before.length === 0) {
       setNodes(derivedNodes);
       return;
     }
+    const keyOf = (n: CanvasNode, main: number) => {
+      const block = otherExpressionOf(n.id);
+      if (block !== null) return n.id.replace(/^x\d+:/, `${block}:`);
+      if (n.type === 'expression-frame' || n.type === 'lineage-node' || n.type === 'start-node') return n.id;
+      return `${main}:${n.id}`;
+    };
+    const wasBy = new Map(before.map(n => [keyOf(n, beforeMain), n]));
+    const nowKeys = new Set(derivedNodes.map(n => keyOf(n, canvasStore.mainBlock)));
     const now = new Set(derivedNodes.map(n => n.id));
     const was = new Set(before.map(n => n.id));
+    const renamed = (n: CanvasNode) => {
+      const old = wasBy.get(keyOf(n, canvasStore.mainBlock));
+      return old && old.id !== n.id ? old : undefined;
+    };
     const leaving = before
-      .filter(n => !now.has(n.id))
+      .filter(n => !now.has(n.id) && !nowKeys.has(keyOf(n, beforeMain)))
       .map(n => ({
         ...n,
         className: 'canvas-exiting',
@@ -198,9 +221,12 @@ const Flow: React.FC<{
       }));
     setNodes([
       ...leaving,
-      ...derivedNodes.map(n =>
-        was.has(n.id) ? n : { ...n, className: [n.className, 'canvas-entering'].filter(Boolean).join(' ') },
-      ),
+      ...derivedNodes.map(n => {
+        if (was.has(n.id)) return n;
+        const old = renamed(n);
+        const motion = !old ? 'canvas-entering' : otherExpressionOf(n.id) === null ? 'canvas-lighting' : 'canvas-dimming';
+        return { ...n, className: [n.className, motion].filter(Boolean).join(' ') };
+      }),
     ]);
     if (leaving.length === 0) return;
     const t = setTimeout(() => setNodes(ns => ns.filter(n => n.className !== 'canvas-exiting')), NESTED_MOTION_MS);
@@ -228,19 +254,40 @@ const Flow: React.FC<{
     }
     reactFlowInstance.fitView({ duration: 200 });
   };
+  // Switching to another expression never changes the zoom: it is the
+  // user's. A click (on the canvas, or a chip) leaves the view where it is.
+  // Only `]`/`[` pans, as far as it takes to bring the expression into view:
+  // with every expression shown its frame, else its table the keyboard is on.
+  const panToExpression = () => {
+    const area = graphArea.current;
+    const frame = canvasStore.showsAllExpressions
+      ? reactFlowInstance.getNode(`frame:${canvasStore.mainBlock}`)
+      : undefined;
+    let next: ReturnType<typeof intoView> = null;
+    if (frame && area) {
+      const data = frame.data as { width: number; height: number };
+      next = intoView({
+        node: { ...frame.position, width: frame.width ?? data.width, height: frame.height ?? data.height },
+        width: area.clientWidth,
+        height: area.clientHeight,
+        current: reactFlowInstance.getViewport(),
+      });
+    } else next = focusIntoView(reactFlowInstance, canvasStore, graphArea);
+    if (next) reactFlowInstance.setViewport(next, { duration: 300 });
+  };
   const lastBlock = useRef(canvasStore.mainBlock);
   useEffect(() => {
     if (derivedNodes.length === 0) return;
     const switched = lastBlock.current !== canvasStore.mainBlock;
     lastBlock.current = canvasStore.mainBlock;
+    const byKey = canvasStore.takeSteppedByKey();
     const t = setTimeout(() => {
       // Under an open bar list, the graph keeps clear of it instead (useRoomForBarList).
       if (room.listOpen) return room.makeRoom();
+      if (switched) return byKey ? panToExpression() : undefined;
       const view = canvasStore.userView;
       if (!view) return fitGraph();
-      // Back on a block, its own view comes back.
-      const from = switched ? view : reactFlowInstance.getViewport();
-      const next = focusIntoView(reactFlowInstance, canvasStore, graphArea, from) ?? (switched ? from : null);
+      const next = focusIntoView(reactFlowInstance, canvasStore, graphArea);
       if (next) reactFlowInstance.setViewport(next, { duration: 200 });
     }, 50);
     return () => clearTimeout(t);

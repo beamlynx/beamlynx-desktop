@@ -9,11 +9,13 @@ import { useCanvasStore } from '../canvas-context';
  * around one expression's graph. Its label is the expression's chip label in
  * the strip: its number, or `|= name`.
  *
- * The expression the canvas works on has a solid frame. Another one's frame
- * is dotted, and its tables are dimmed (`.canvas-other-expression`). A click
- * anywhere on another expression works on it instead, as its chip in the
- * strip does. Hovering it lifts the whole expression (Canvas.tsx), so you
- * see what the click will bring forward.
+ * The frame shows no outline at rest (styles/globals.css): the gaps between
+ * expressions group them. Switching to an expression outlines its frame for
+ * a moment (`flash`). Another expression's tables are dimmed
+ * (`.canvas-other-expression`). A click anywhere on another expression works
+ * on it instead, as its chip in the strip does. Hovering it lifts the whole
+ * expression (Canvas.tsx) and outlines it faintly (`hovered`), so you see
+ * what the click will bring forward.
  *
  * Behind everything (zIndex -2), with no fill, so the tables read as always.
  * The working expression's frame lets every click through, so rubber-band
@@ -24,6 +26,13 @@ const ExpressionFrameNode: React.FC<NodeProps<CanvasExpressionFrameNodeData>> = 
   return (
     <div
       data-testid={`expression-frame-${data.block}`}
+      className={[
+        'expression-frame',
+        data.active && 'flash',
+        !data.active && canvasStore.hoveredExpression === data.block && 'hovered',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       title={data.active ? undefined : 'Work on this expression. [ and ] step through them'}
       onMouseEnter={() => !data.active && canvasStore.setHoveredExpression(data.block)}
       onMouseLeave={() => !data.active && canvasStore.setHoveredExpression(null)}
@@ -31,10 +40,6 @@ const ExpressionFrameNode: React.FC<NodeProps<CanvasExpressionFrameNodeData>> = 
         width: data.width,
         height: data.height,
         boxSizing: 'border-box',
-        borderRadius: 10,
-        border: data.active
-          ? '1.5px solid var(--canvas-node-border-current)'
-          : '1.5px dotted var(--canvas-node-border)',
         pointerEvents: data.active ? 'none' : 'auto',
         cursor: data.active ? 'default' : 'pointer',
       }}
