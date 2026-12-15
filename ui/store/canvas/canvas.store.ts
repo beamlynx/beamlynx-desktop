@@ -794,12 +794,27 @@ export class CanvasStore {
   }
 
   /**
+   * Set when `]` or `[` picked the expression worked on: the canvas then
+   * brings it into view. A pick by click leaves the view where it is. The
+   * canvas reads it once and clears it (`takeSteppedByKey`).
+   */
+  private steppedByKey = false;
+
+  takeSteppedByKey(): boolean {
+    const stepped = this.steppedByKey;
+    this.steppedByKey = false;
+    return stepped;
+  }
+
+  /**
    * Work on the tab's next expression (`]`), or the previous one (`[`),
-   * going round at either end. The same as clicking its chip in the strip.
+   * going round at either end. The same as clicking its chip in the strip,
+   * except that the view follows it.
    */
   cycleExpression(step: 1 | -1) {
     const count = this.tab.queries.length;
     if (count < 2) return;
+    this.steppedByKey = true;
     this.selectQuery((this.mainBlock + step + count) % count);
   }
 
@@ -894,14 +909,16 @@ export class CanvasStore {
   /**
    * Draw query block `block` (an index into `tab.queries`): a chip of the
    * strip at the top. Moves the editor's cursor to the block's first line, so
-   * the Pine panel opens on the block the canvas draws. Run runs every block
-   * that isn't named (Session.run), not only this one.
+   * the Pine panel opens on the block the canvas draws. With auto-run on, the
+   * block also runs on its own, unless it changes data (Session.autoRunBlock).
+   * Run still runs every block that isn't named (Session.run).
    */
   selectQuery(block: number) {
     const at = this.tab.queries[block];
     if (at === undefined || block === this.mainBlock) return;
     this.hoveredExpression = null;
     this.session.moveCursorToLine(this.tab.blocks[at].startLine);
+    this.session.autoRunBlock(at);
   }
 
   /**
@@ -947,12 +964,16 @@ export class CanvasStore {
   }
 
   setNodePosition(id: string, position: { x: number; y: number }) {
-    // With every expression shown, the strip is drawn moved over to the
-    // first frame (all-expressions.ts): keep where it would be without that.
-    const shift = this.otherExpressions.stripShift;
-    if (id.startsWith('lineage:'))
-      this.stripPositions = { ...this.stripPositions, [id]: { x: position.x - shift, y: position.y } };
-    else this.positions[this.mainBlock] = { ...this.positions[this.mainBlock], [id]: position };
+    // With every expression shown, the expression is drawn moved over into
+    // its place in the row (all-expressions.ts): keep where it would be
+    // without that.
+    const shift = this.otherExpressions.mainShift;
+    if (id.startsWith('lineage:')) this.stripPositions = { ...this.stripPositions, [id]: position };
+    else
+      this.positions[this.mainBlock] = {
+        ...this.positions[this.mainBlock],
+        [id]: { x: position.x - shift, y: position.y },
+      };
     // A dropped strip chip can make the strip taller, and a dropped table
     // can resize its container: lay the rest out again around it.
     this.recompute();

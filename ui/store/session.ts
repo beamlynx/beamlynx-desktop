@@ -671,6 +671,9 @@ export class Session {
   /** Debounced trigger for auto-run - see notifyCanvasCommit(). */
   private autoRunTrigger: () => void;
 
+  /** Debounced trigger for running one block on its own - see autoRunBlock(). */
+  private autoRunBlockTrigger: (index: number) => void;
+
   /**
    * Global store reference - theme, the connection list, the MCP session id,
    * and opening a new tab (see CanvasStore.openTraversalNode). Public because
@@ -770,6 +773,35 @@ export class Session {
       // be fooled (a comment before `delete!` once got past it).
       void this.evaluate({ forcePine: true, allowWrites: false });
     }, 150);
+
+    // Stepping through expressions with ] collapses to one run, of the one
+    // it stops on.
+    let pendingBlock: number | null = null;
+    const runPendingBlock = debounce(() => {
+      const index = pendingBlock;
+      if (index === null || !this.globalStore?.autoRunEnabled) return;
+      if (this.loading) {
+        runPendingBlock();
+        return;
+      }
+      pendingBlock = null;
+      const blocks = splitExpressions(this.expression);
+      if (!blocks[index]) return;
+      const expressions = blocksForBuild(blocks, index);
+      // Only the expressions sent are checked: a delete! in another
+      // expression of the tab doesn't stop this one.
+      if (mayChangeData(expressions.join('\n\n'))) {
+        runInAction(() => {
+          this.message = 'Not run on its own: this expression changes data. Press Run to run it.';
+        });
+        return;
+      }
+      void this.evaluate({ forcePine: true, allowWrites: false, expressions });
+    }, 150);
+    this.autoRunBlockTrigger = (index: number) => {
+      pendingBlock = index;
+      runPendingBlock();
+    };
 
     // Longer than auto-run's 150 ms: it is a request on every pause in
     // typing, and nobody reads the canvas mid-word.
@@ -1190,6 +1222,16 @@ export class Session {
    */
   public notifyCanvasCommit() {
     this.autoRunTrigger();
+  }
+
+  /**
+   * Runs block `index` of the tab on its own, as Run does with only that
+   * block's lines selected: what picking an expression on the canvas does.
+   * Only while auto-run is on, and never a write: one that changes data
+   * waits for Run.
+   */
+  public autoRunBlock(index: number) {
+    this.autoRunBlockTrigger(index);
   }
 
   /**

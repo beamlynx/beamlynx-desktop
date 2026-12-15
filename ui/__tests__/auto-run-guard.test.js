@@ -58,3 +58,31 @@ test('countRows asks the server to count, read-only, on the last block', async (
     global.fetch = original;
   }
 });
+
+test('picking an expression runs it on its own, and never one that changes data', async () => {
+  const session = new Session('pick', { autoRunEnabled: true, connections: [], accessPolicies: [] });
+  const calls = [];
+  session.plugins.default = { evaluate: async opts => (calls.push(opts), []) };
+  session.expression = "company |= c\n\nc | employee .company_id\n\ncompany | where: id = 1 | delete! .id";
+  const canvas = session.getCanvasStore();
+  canvas.selectQuery(1);
+  await new Promise(r => setTimeout(r, 250));
+  assert.equal(calls.length, 1);
+  // The block picked, with the named block it reads: not the delete! after it.
+  assert.deepEqual(calls[0].expressions, ['company |= c', 'c | employee .company_id']);
+  assert.equal(calls[0].allowWrites, false);
+
+  // ] stepping past several collapses to one run, of the last one picked.
+  session.moveCursorToLine(0);
+  canvas.selectQuery(1);
+  canvas.selectQuery(2);
+  await new Promise(r => setTimeout(r, 250));
+  assert.equal(calls.length, 1);
+  assert.match(session.message, /changes data/);
+
+  // With auto-run off, picking only moves the canvas.
+  session.globalStore.autoRunEnabled = false;
+  canvas.selectQuery(1);
+  await new Promise(r => setTimeout(r, 250));
+  assert.equal(calls.length, 1);
+});

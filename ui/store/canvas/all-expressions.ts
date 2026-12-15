@@ -1,10 +1,13 @@
 // Every expression of a tab on one canvas (GlobalStore.showAllExpressions).
-// An expression here is one query block of the tab (tab-blocks.ts). The
-// one the canvas works on is laid out as always, and stays where it is.
-// The tab's other expressions are laid out beside it, in the tab's order:
-// the ones above it in the text to its left, the ones below it to its
-// right. Each gets a frame with its label, the same label as its chip in
-// the strip at the top.
+// An expression here is one query block of the tab (tab-blocks.ts). They
+// sit in a row, in the tab's order, the first one under the start of the
+// strip at the top. Each gets a frame with its label, the same label as its
+// chip in the strip.
+//
+// Every expression keeps its place whichever one the canvas works on, so
+// switching moves no table: the one worked on lights up, the one left dims,
+// and the view glides over (Canvas.tsx). The one worked on is laid out as
+// always, and drawn moved over into its place (`mainShift`).
 //
 // The other expressions are only drawn. Their nodes are not part of
 // CanvasStore.canvasGraph, so focus, the bar and every gesture keep working
@@ -50,16 +53,17 @@ export type ExpressionGraph = { label: string; graph: CanvasGraph | null };
 
 /**
  * The others, laid out: frames and nodes to add to the canvas, their edges,
- * and how far right to move the strip's chips (negative: left).
+ * and how far right to draw the main expression's nodes (negative: left),
+ * strip aside, so it sits in its place in the row.
  */
-export type OtherExpressions = { nodes: CanvasNode[]; edges: CanvasEdge[]; stripShift: number };
+export type OtherExpressions = { nodes: CanvasNode[]; edges: CanvasEdge[]; mainShift: number };
 
-export const noOtherExpressions: OtherExpressions = { nodes: [], edges: [], stripShift: 0 };
+export const noOtherExpressions: OtherExpressions = { nodes: [], edges: [], mainShift: 0 };
 
 /**
  * The frames of every expression, and the nodes and edges of every
- * expression but the main one, moved beside it. `main` is the graph the
- * canvas draws, strip included; the others' graphs have no strip.
+ * expression but the main one, in their places in the row. `main` is the
+ * graph the canvas draws, strip included; the others' graphs have no strip.
  */
 export function otherExpressionsLayout(
   main: CanvasGraph,
@@ -70,11 +74,12 @@ export function otherExpressionsLayout(
   const strip = main.nodes.filter(isStrip);
   const stripBottom = strip.length ? Math.max(...strip.map(n => nodeBox(n).y + nodeBox(n).height)) : 0;
   const top = strip.length ? stripBottom + stripGap : 0;
+  const stripLeft = strip.length ? Math.min(...strip.map(n => n.position.x)) : 0;
   // An empty main expression shows the start node at the strip's left (Canvas.tsx).
   const mainBox = boxOf(main.nodes.filter(n => !isStrip(n))) ?? {
-    x0: 0,
+    x0: stripLeft,
     y0: top,
-    x1: emptyBox.width,
+    x1: stripLeft + emptyBox.width,
     y1: top + emptyBox.height,
   };
 
@@ -137,8 +142,13 @@ export function otherExpressionsLayout(
   for (let k = mainBlock - 1; k >= 0; k--) left = place(k, { x1: left - step }).x0;
   let right = mainBox.x1;
   for (let k = mainBlock + 1; k < expressions.length; k++) right = place(k, { x0: right + step }).x1;
-  // The strip starts where the frames do, so its chips read in the same
-  // order as the frames below them, from the first expression on.
-  const stripLeft = strip.length ? Math.min(...strip.map(n => n.position.x)) : 0;
-  return { nodes, edges, stripShift: left - framePad - stripLeft };
+  // The row starts where the strip does, so its chips read in the same
+  // order as the frames below them, and the row is in the same place
+  // whichever expression is worked on.
+  const mainShift = stripLeft - (left - framePad);
+  return {
+    nodes: nodes.map(n => ({ ...n, position: { x: n.position.x + mainShift, y: n.position.y } })),
+    edges,
+    mainShift,
+  };
 }
