@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. This change
 log follows the conventions of [keepachangelog.com](http://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [0.38.0] - 2026-12-15
 ### Added
 - **Test a new connection before you save it.** Add connection has a Test button that checks the database answers, without saving it or changing your tab. The Connect button is now Save.
 - **See every expression of a tab on the canvas at once.** When a tab has several expressions, the others are drawn beside the one you work on, dimmed. Click one to work on it, and it runs, unless it changes data. A switch at the top left of the canvas hides them when it gets crowded.
