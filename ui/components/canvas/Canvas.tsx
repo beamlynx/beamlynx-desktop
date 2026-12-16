@@ -7,7 +7,6 @@ import ReactFlow, {
   getRectOfNodes,
   Node,
   NodeTypes,
-  PanOnScrollMode,
   ReactFlowProvider,
   useNodesState,
   useReactFlow,
@@ -89,6 +88,7 @@ const Banner = ({ children, variant = 'warn' }: { children: React.ReactNode; var
 );
 
 const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 1.2;
 // Between the strip and a new query's start node, as layout.ts leaves between the strip and the tables.
 const STRIP_GAP = 36;
 
@@ -96,8 +96,27 @@ const Flow: React.FC<{
   canvasStore: CanvasStore;
   toolbarExtraAction?: CanvasToolbarExtraAction;
   recenterRequestCount?: number;
-}> = observer(({ canvasStore, toolbarExtraAction, recenterRequestCount }) => {
+  zoomRef: React.MutableRefObject<((direction: 1 | -1) => void) | undefined>;
+}> = observer(({ canvasStore, toolbarExtraAction, recenterRequestCount, zoomRef }) => {
   const reactFlowInstance = useReactFlow();
+  // Ctrl/Cmd with + or - (useCanvasKeybindings, outside ReactFlow's provider).
+  // It is the user's own zoom, so it is kept like a pinch or a scroll.
+  // Presses in quick succession go on from where the last one is heading,
+  // not from the middle of its animation.
+  const zoomTarget = useRef<{ view: { x: number; y: number; zoom: number }; at: number }>();
+  zoomRef.current = direction => {
+    const last = zoomTarget.current;
+    const { x, y, zoom } = last && Date.now() - last.at < 200 ? last.view : reactFlowInstance.getViewport();
+    const area = graphArea.current;
+    const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * (direction > 0 ? 1.2 : 1 / 1.2)));
+    // Around the middle of the canvas, as a browser zooms.
+    const cx = (area?.clientWidth ?? 0) / 2;
+    const cy = (area?.clientHeight ?? 0) / 2;
+    const view = { x: cx - ((cx - x) * next) / zoom, y: cy - ((cy - y) * next) / zoom, zoom: next };
+    reactFlowInstance.setViewport(view, { duration: 150 });
+    zoomTarget.current = { view, at: Date.now() };
+    canvasStore.setUserView(view);
+  };
   const { canvasGraph } = canvasStore;
   const graphArea = useRef<HTMLDivElement>(null);
   const room = useRoomForBarList(canvasStore, reactFlowInstance, graphArea, MIN_ZOOM);
@@ -219,17 +238,45 @@ const Flow: React.FC<{
         selectable: false,
         style: { ...n.style, pointerEvents: 'none' as const },
       }));
+    // Two expressions that share a table name share its id too (`t`), so
+    // a switch hands the id from one table to the other. That is not a move:
+    // the card jumps to the other table's place without sliding
+    // (`canvas-swap`) and lights up there, while the one left is drawn
+    // under its other name (`x<block>:t`) and dims where it stands.
+    const beforeById = new Map(before.map(n => [n.id, n]));
+    const swapped = (n: CanvasNode) => {
+      const old = beforeById.get(n.id);
+      return !!old && keyOf(old, beforeMain) !== keyOf(n, canvasStore.mainBlock);
+    };
+    let swaps = false;
     setNodes([
       ...leaving,
       ...derivedNodes.map(n => {
+        if (swapped(n)) {
+          swaps = true;
+          return { ...n, className: [n.className, 'canvas-lighting canvas-swap'].filter(Boolean).join(' ') };
+        }
         if (was.has(n.id)) return n;
         const old = renamed(n);
         const motion = !old ? 'canvas-entering' : otherExpressionOf(n.id) === null ? 'canvas-lighting' : 'canvas-dimming';
         return { ...n, className: [n.className, motion].filter(Boolean).join(' ') };
       }),
     ]);
-    if (leaving.length === 0) return;
-    const t = setTimeout(() => setNodes(ns => ns.filter(n => n.className !== 'canvas-exiting')), NESTED_MOTION_MS);
+    if (leaving.length === 0 && !swaps) return;
+    // Afterwards, nodes that left go, and a swapped card moves smoothly again.
+    const t = setTimeout(
+      () =>
+        setNodes(ns =>
+          ns
+            .filter(n => n.className !== 'canvas-exiting')
+            .map(n =>
+              n.className?.includes('canvas-swap')
+                ? { ...n, className: n.className.replace(/\s*canvas-swap/, '').trim() || undefined }
+                : n,
+            ),
+        ),
+      NESTED_MOTION_MS,
+    );
     return () => clearTimeout(t);
   }, [derivedNodes, setNodes]);
 
@@ -321,10 +368,8 @@ const Flow: React.FC<{
     }
   };
 
-  // Left click selects (and, held over empty canvas, rubber-band selects) -
-  // right click is reserved for panning (see the ReactFlow props below,
-  // Miro-style: the primary button never fights between "move the view" and
-  // "select/interact with a node").
+  // A click selects a table, and Shift+drag over empty canvas selects
+  // several. A plain drag over empty canvas pans (the ReactFlow props below).
   const onSelectionChange = useCallback(
     ({ nodes }: { nodes: Node[] }) => {
       // A checkpoint's node isn't a table: the multi-select toolbar's bulk
@@ -495,33 +540,15 @@ const Flow: React.FC<{
           nodesFocusable={false}
           disableKeyboardA11y
           minZoom={MIN_ZOOM}
-          maxZoom={1.2}
-          // Two-finger trackpad scroll pans (Miro/Figma convention) instead
-          // of zooming - without `panOnScroll`, ReactFlow's raw wheel handler
-          // treats every wheel event, trackpad scroll included, as a zoom.
-          // `zoomOnPinch` (left at its default `true`) still zooms on an
-          // actual pinch gesture, which the OS reports as a wheel event with
-          // `ctrlKey: true`, distinct from plain scroll.
-          panOnScroll
-          panOnScrollMode={PanOnScrollMode.Free}
-          zoomOnScroll={false}
-          // Miro-style split: right button drags the canvas; left button is
-          // free for clicking/dragging a node, or rubber-band-selecting
-          // several by dragging over empty space - no modifier needed for
-          // either, matching Miro's own convention rather than requiring
-          // Shift.
-          // `selectionOnDrag` was previously suspected of conflicting with
-          // node dragging (nodes stopped being draggable at all with it on)
-          // and was left out in an earlier pass, falling back to ReactFlow's
-          // Shift+drag default for multi-select instead. That diagnosis was
-          // wrong - the actual cause was `onNodesChange` not being wired at
-          // all (see the comment on `useNodesState` above): without it,
-          // ReactFlow had no path to apply *any* of its own node changes,
-          // drag or selection alike, so nothing worked regardless of this
-          // prop. Confirmed live once onNodesChange was fixed: dragging and
-          // plain-left-drag rubber-band selection both work fine together.
-          panOnDrag={[2]}
-          selectionOnDrag
+          maxZoom={MAX_ZOOM}
+          // Moving around works as in Miro's hand tool. Dragging empty canvas
+          // with the left or the right button pans it; dragging a table
+          // still moves the table. The scroll wheel zooms, and a pinch on a
+          // trackpad too. Shift+drag over empty canvas selects several
+          // tables (ReactFlow's default selection key).
+          panOnDrag={[0, 2]}
+          zoomOnScroll
+          zoomOnPinch
           // Handles the initial fit on mount - ReactFlow does this itself
           // once node dimensions are actually measured, which is more
           // reliable than the manual setTimeout-based fitView below for the
@@ -583,7 +610,9 @@ const Canvas: React.FC<CanvasProps> = observer(({ sessionId, toolbarExtraAction,
   const session = global.getSession(sessionId);
   const canvasStore = useMemo(() => session.getCanvasStore(), [session]);
   useEffect(() => canvasStore.start(), [canvasStore]);
-  useCanvasKeybindings({ canvasStore, session, global });
+  const zoomRef = useRef<(direction: 1 | -1) => void>();
+  const zoom = useCallback((direction: 1 | -1) => zoomRef.current?.(direction), []);
+  useCanvasKeybindings({ canvasStore, session, global, zoom });
 
   return (
     <CanvasStoreContext.Provider value={canvasStore}>
@@ -592,6 +621,7 @@ const Canvas: React.FC<CanvasProps> = observer(({ sessionId, toolbarExtraAction,
           canvasStore={canvasStore}
           toolbarExtraAction={toolbarExtraAction}
           recenterRequestCount={recenterRequestCount}
+          zoomRef={zoomRef}
         />
       </ReactFlowProvider>
     </CanvasStoreContext.Provider>

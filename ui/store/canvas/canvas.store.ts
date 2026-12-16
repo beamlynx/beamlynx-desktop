@@ -759,14 +759,22 @@ export class CanvasStore {
     // Each other expression is laid out once per build of it: typing in the
     // one worked on changes neither its text nor its AST. Only what this
     // call used is kept.
-    const cache = new Map<Ast, CanvasGraph | null>();
+    const cache = new Map<Ast, { key: string; graph: CanvasGraph | null }>();
     const expressions: ExpressionGraph[] = this.tab.queries.map((_, k) => {
       if (k === main) return { label: labels[k], graph: null };
       const text = this.textOf(k);
       const ast = this.astOf(k);
       if (!ast || !ast['selected-tables'] || !ast.ranges || text.trim() === '') return { label: labels[k], graph: null };
-      const graph = this.otherGraphs.has(ast) ? this.otherGraphs.get(ast)! : this.layOutOther(text, ast);
-      cache.set(ast, graph);
+      // Laid out as it is drawn when worked on, so its tables and frame
+      // don't change size or place when it is picked: its nested queries,
+      // its name line, and the tables dragged in it.
+      const blocks = this.namedBlocksBefore(k);
+      const name = this.queryNameOf(k);
+      const positions = this.positions[k] ?? {};
+      const key = JSON.stringify([blocks.map(b => b.name), name, positions]);
+      const kept = this.otherGraphs.get(ast);
+      const graph = kept?.key === key ? kept.graph : this.layOutOther(text, ast, blocks, name, positions);
+      cache.set(ast, { key, graph });
       return { label: labels[k], graph };
     });
     this.otherGraphs = cache;
@@ -774,13 +782,32 @@ export class CanvasStore {
   }
 
   /** The other expressions' graphs, by the build they were laid out from (otherExpressions). */
-  private otherGraphs = new Map<Ast, CanvasGraph | null>();
+  private otherGraphs = new Map<Ast, { key: string; graph: CanvasGraph | null }>();
 
-  /** Another expression's graph, on its own: no strip, no nested queries, no name line. */
-  private layOutOther(text: string, ast: Ast): CanvasGraph | null {
+  /**
+   * Another expression's graph, as it is drawn when worked on, without the
+   * strip (it is shared) and with its nested queries closed.
+   */
+  private layOutOther(
+    text: string,
+    ast: Ast,
+    blocks: NamedBlock[],
+    name: string | null,
+    positions: Record<string, { x: number; y: number }>,
+  ): CanvasGraph | null {
     try {
       const segments = segmentsFromAst(text, ast);
-      return buildCanvasGraph(ast, {}, null, [], undefined, writeOf(segments), describeOf(segments), endsInCount(text));
+      return buildCanvasGraph(
+        ast,
+        positions,
+        undefined,
+        blocks,
+        undefined,
+        writeOf(segments),
+        describeOf(segments),
+        endsInCount(text),
+        name,
+      );
     } catch {
       return null;
     }
@@ -887,9 +914,13 @@ export class CanvasStore {
 
   /** The named query blocks above the one drawn, for layout.ts - each with its name, node-id prefix and build. */
   private get namedBlocks(): NamedBlock[] {
-    const main = this.mainBlock;
+    return this.namedBlocksBefore(this.mainBlock);
+  }
+
+  /** The named query blocks before `block`, which it may read as nested queries. */
+  private namedBlocksBefore(block: number): NamedBlock[] {
     return this.tab.names.flatMap((name, k) => {
-      const ast = name && k < main ? this.astOf(k) : undefined;
+      const ast = name && k < block ? this.astOf(k) : undefined;
       return name && ast ? [{ name, prefix: `b${k}/`, ast }] : [];
     });
   }
@@ -2491,7 +2522,12 @@ export class CanvasStore {
    * ensureCheckpointPinned), not one the user gave the query.
    */
   get queryName(): string | null {
-    const name = blockName(this.textOf(this.mainBlock));
+    return this.queryNameOf(this.mainBlock);
+  }
+
+  /** The name query block `block` gives its result, unless Pine made it up (result_N). */
+  private queryNameOf(block: number): string | null {
+    const name = blockName(this.textOf(block));
     return name && !/^result_\d+$/.test(name) ? name : null;
   }
 

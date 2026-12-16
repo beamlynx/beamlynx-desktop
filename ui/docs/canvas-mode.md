@@ -138,6 +138,11 @@ things open. Check every change to the canvas against these rules.
   fits the view to the graph only until the user pans or zooms. After that,
   a new table is panned into their view instead. Reset layout forgets it
   (`CanvasStore.views`).
+- **Moving around works as in Miro's hand tool.** Dragging empty canvas with
+  the left or the right button pans; dragging a table moves the table. The
+  scroll wheel and a pinch zoom, and so do Ctrl/Cmd with `+` and `-`, around
+  the middle of the canvas. Shift+drag over empty canvas selects several
+  tables. A zoom from the keys is the user's view, like a scroll.
 
 ## Interaction model
 
@@ -528,6 +533,11 @@ lifts all of it.
   prefix comes or goes), and Canvas.tsx matches them by block and id: the
   one picked lights up (`canvas-lighting`) and the one left dims
   (`canvas-dimming`), instead of shrinking out and growing in again.
+- Two expressions that use the same table name give its node the same id
+  (`t`). A switch hands that id to the other expression's table, so the card
+  would slide across. It jumps instead (`canvas-swap` turns off the move
+  transition for one animation) and lights up, while the table left behind
+  dims under its prefixed id.
 - A frame has no outline at rest: the gaps between expressions group them.
   Hovering another expression gives it a faint dashed outline (`hovered`).
   Clicking it keeps that same outline for a moment, then it fades (`flash`). The styles are in
@@ -536,6 +546,11 @@ lifts all of it.
 - The others are drawn only. Their nodes are in `CanvasStore.otherExpressions`,
   not in `canvasGraph`, with ids prefixed `x<block>:`. So focus, the bar and
   every gesture keep working on the one expression.
+- Each is laid out as it is drawn when worked on: with its nested queries
+  (closed), its name line and the tables dragged in it (`layOutOther`). So
+  its frame keeps its size and its tables their places when it is picked.
+  The strip at the top keeps its height too: every named chip gets room for
+  its detail line, shown or not (`layoutLineage` in `layout.ts`).
 - Their tables take no clicks of their own: the click goes to the node and
   switches expressions.
 - When they don't all fit at the smallest zoom, the view fits the one worked

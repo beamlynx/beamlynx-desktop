@@ -9,6 +9,8 @@ interface CanvasKeybindingsProps {
   canvasStore: CanvasStore;
   session: Session;
   global: GlobalStore;
+  /** Zooms the canvas in (1) or out (-1): Ctrl/Cmd with + or -. */
+  zoom?: (direction: 1 | -1) => void;
 }
 
 /**
@@ -34,7 +36,7 @@ interface CanvasKeybindingsProps {
  * (ArrowUp/Down/Tab/Enter on its filter input, Escape globally) already own
  * the keyboard, and this hook is a strict no-op.
  */
-export const useCanvasKeybindings = ({ canvasStore, session, global }: CanvasKeybindingsProps) => {
+export const useCanvasKeybindings = ({ canvasStore, session, global, zoom }: CanvasKeybindingsProps) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // canvasActive: Canvas is the mounted graph editor (layout/mode check).
@@ -102,6 +104,13 @@ export const useCanvasKeybindings = ({ canvasStore, session, global }: CanvasKey
       if (e.ctrlKey && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         if (canvasStore.canRedo) canvasStore.redo();
+        return;
+      }
+      // Ctrl/Cmd with + or - zooms the canvas, as in a browser. `=` is the
+      // + key without Shift.
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && ['+', '=', '-'].includes(e.key)) {
+        e.preventDefault();
+        zoom?.(e.key === '-' ? -1 : 1);
         return;
       }
 
@@ -417,5 +426,5 @@ export const useCanvasKeybindings = ({ canvasStore, session, global }: CanvasKey
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [canvasStore, session, global]);
+  }, [canvasStore, session, global, zoom]);
 };
