@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file. This change
 log follows the conventions of [keepachangelog.com](http://keepachangelog.com/).
 
 ## [Unreleased]
+### Added
+- **Ctrl+Plus and Ctrl+Minus zoom the canvas** in and out (Cmd on a Mac).
+
+### Changed
+- **The canvas moves like Miro's.** Drag empty canvas with the left or the right button to move around, and use the scroll wheel to zoom. An open hand shows where you can grab, and it closes while you drag. Shift+drag selects several tables.
+
+### Fixed
+- **Switching between two expressions that use the same table no longer slides the table across.** The expression you leave dims where it is, and the one you pick lights up.
+- **Picking an expression no longer changes the space around it.** Every expression keeps its size and place on the canvas, whichever one you work on.
 
 ## [0.38.0] - 2026-12-15
 ### Added

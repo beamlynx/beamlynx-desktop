@@ -39,6 +39,9 @@ export const shortcutGroups = (vimMode: boolean): ShortcutGroup[] => [
       { keys: ['n'], label: 'Write the note at the top' },
       { keys: ['u', createKeybindingDisplay(['ctrl'], 'Z')], label: 'Undo' },
       { keys: ['Shift+U', createKeybindingDisplay(['ctrl', 'shift'], 'Z')], label: 'Redo' },
+      { keys: [createKeybindingDisplay(['ctrl'], '+'), createKeybindingDisplay(['ctrl'], '-')], label: 'Zoom in or out. The scroll wheel zooms too' },
+      { keys: ['Drag'], label: 'Move around: drag empty canvas with either button' },
+      { keys: ['Shift+Drag'], label: 'Select several tables' },
     ],
   },
   {

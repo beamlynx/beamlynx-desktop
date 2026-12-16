@@ -924,9 +924,18 @@ const layoutLineage = (
       height: lineageChipHeight + (detail ? lineageDetailHeight : 0),
     };
   };
-  lineage.blocks.forEach((b, k) => g.setNode(lineageId(b.id), size(k)));
+  // Every named chip is given room for its detail line, shown or not: which
+  // chips show one depends on the query drawn, and the strip must not grow
+  // or shrink when another is picked. Everything under it would move.
+  const room = (k: number) => ({
+    width: size(k).width,
+    height: lineageChipHeight + (lineage.blocks[k].name ? lineageDetailHeight : 0),
+  });
+  lineage.blocks.forEach((b, k) => g.setNode(lineageId(b.id), room(k)));
   lineage.edges.forEach(e => g.setEdge(lineageId(e.from), lineageId(e.to)));
   dagre.layout(g);
+  const top = Math.min(...lineage.blocks.map((b, k) => g.node(lineageId(b.id)).y - room(k).height / 2));
+  const bottom = Math.max(...lineage.blocks.map((b, k) => g.node(lineageId(b.id)).y + room(k).height / 2));
   const nodes: CanvasLineageNode[] = lineage.blocks.map((b, k) => {
     const p = g.node(lineageId(b.id));
     const { width, height } = size(k);
@@ -952,15 +961,14 @@ const layoutLineage = (
     };
   });
   const minX = Math.min(...nodes.map(n => n.position.x));
-  const minY = Math.min(...nodes.map(n => n.position.y));
-  for (const n of nodes) n.position = { x: n.position.x - minX, y: n.position.y - minY };
+  for (const n of nodes) n.position = { x: n.position.x - minX, y: n.position.y - top };
   // A dragged chip keeps its place, wherever it was dropped. The strip
   // grows to fit it, so the tables below always start under its lowest chip.
   for (const n of nodes) {
     const moved = positions[n.id];
     if (moved) n.position = moved;
   }
-  const height = Math.max(...nodes.map(n => n.position.y + n.data.height));
+  const height = Math.max(bottom - top, ...nodes.map(n => n.position.y + n.data.height));
   const edges: CanvasEdge[] = lineage.edges.map(e => ({
     id: `lineage:${e.from}->${e.to}`,
     source: lineageId(e.from),
