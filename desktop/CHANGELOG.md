@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. This change
 log follows the conventions of [keepachangelog.com](http://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [0.39.0] - 2026-12-16
 ### Added
 - **Ctrl+Plus and Ctrl+Minus zoom the canvas** in and out (Cmd on a Mac).
 
